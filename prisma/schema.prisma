@@ -60,6 +60,7 @@ model User {
   loginsPendentes          LoginPendente[]
   telefoneWhatsapp         TelefoneWhatsapp?
   mensagensWhatsapp        MensagemWhatsapp[]
+  eventosOpenWA            EventoOpenWA[]
 
   @@map("users")
 }
@@ -483,4 +484,19 @@ model MensagemWhatsapp {
   @@index([userId])
   @@index([numero])
   @@map("mensagens_whatsapp")
+}
+
+/// Inbox e resposta pendente do OpenWA. A chave é única por sessão/mensagem.
+/// O recibo e o lançamento financeiro são gravados na mesma transação.
+model EventoOpenWA {
+  chave String @id
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  numero String
+  resposta String?
+  respostaEnviadaEm DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("eventos_openwa")
 }

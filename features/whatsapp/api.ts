@@ -1,6 +1,9 @@
 import type { ApiResponse } from "@/lib/api-response";
 
 export type StatusWhatsappDto = {
+  provedor: string | null;
+  configurado: boolean;
+  numeroBot: string | null;
   vinculado: boolean;
   verificado: boolean;
   numero: string | null;

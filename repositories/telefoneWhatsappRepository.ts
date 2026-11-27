@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { TelefoneWhatsapp } from "@prisma/client";
+import { variantesNumeroWhatsapp } from "@/services/whatsapp/numeroWhatsapp";
+import { ValidationError } from "@/lib/errors";
 
 export const telefoneWhatsappRepository = {
   async buscarPorUsuario(userId: string): Promise<TelefoneWhatsapp | null> {
@@ -7,7 +9,9 @@ export const telefoneWhatsappRepository = {
   },
 
   async buscarPorNumero(numero: string): Promise<TelefoneWhatsapp | null> {
-    return prisma.telefoneWhatsapp.findUnique({ where: { numero } });
+    const registros = await prisma.telefoneWhatsapp.findMany({ where: { numero: { in: variantesNumeroWhatsapp(numero) } } });
+    if (registros.length > 1) throw new ValidationError("Há vínculos conflitantes para este telefone. Solicite a revisão ao administrador.");
+    return registros[0] ?? null;
   },
 
   async iniciarVinculo(

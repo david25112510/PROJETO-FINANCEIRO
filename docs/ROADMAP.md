@@ -4,6 +4,21 @@ Revisão inicial realizada em 11 de setembro de 2026 sobre arquitetura, seguran�
 experiência, domínio financeiro, testes e prontidão para publicação.
 Atualização geral em 27 de novembro de 2026, com verificação do GitHub e da produção.
 
+## Incremento OpenWA — 27 de novembro de 2026
+
+Implementado adaptador de envio e webhook OpenWA separado, validação HMAC e
+de sessão, filtro de mensagens próprias/grupos/mídias, normalização de telefone,
+recibo persistido com lançamento e auditoria atômicos, resposta recuperável e
+tela de vínculo com link para o número do bot. O CI agora provisiona PostgreSQL
+para testar concorrência e rollback desse fluxo. Instruções e arquivos de
+instalação estão em `docs/PUBLICACAO.md` e `deploy/openwa/`.
+
+A ativação real ainda depende de servidor OpenWA, domínio, pareamento por QR,
+variáveis na Vercel e teste com o número do proprietário. As observações abaixo
+sobre ausência de provedor e CI sem banco descrevem a revisão anterior a este
+incremento. A transação foi adicionada ao fluxo OpenWA; as demais operações
+financeiras e o webhook Meta legado continuam com as limitações documentadas.
+
 ## Verificação de 27 de novembro de 2026
 
 - Após `git fetch origin`, `master` local e `origin/master` estavam no commit

@@ -9,17 +9,25 @@ import { interpretarMensagem } from "@/services/whatsapp/mensagemParserService";
 import { obterProvedorConfigurado } from "@/services/whatsapp/whatsappProviderInterface";
 import { formatarMoeda } from "@/lib/format";
 import { ValidationError } from "@/lib/errors";
+import { normalizarNumeroWhatsapp } from "./numeroWhatsapp";
+import { obterConfigOpenWA } from "./openwaProvider";
 
 const DURACAO_CODIGO_MS = 15 * 60 * 1000;
 const MENSAGEM_AJUDA =
   'Comandos: "gastei 50 no mercado", "recebi 1000 de salário", "saldo". Cada mensagem vira um lançamento automático na sua conta FinanceOps.';
 
 function gerarCodigo(): string {
-  return `FINOPS-${randomInt(1000, 9999)}`;
+  return `FINOPS-${randomInt(100000, 1000000)}`;
 }
 
 function normalizarNumero(numero: string): string {
-  return numero.replace(/[^\d+]/g, "");
+  try { return `+${normalizarNumeroWhatsapp(numero)}`; }
+  catch { throw new ValidationError("Informe o telefone com código do país e DDD."); }
+}
+
+function numeroBot(): string | null {
+  try { return normalizarNumeroWhatsapp(process.env.OPENWA_BOT_NUMBER ?? ""); }
+  catch { return null; }
 }
 
 async function enviarResposta(numero: string, texto: string): Promise<void> {
@@ -30,6 +38,9 @@ async function enviarResposta(numero: string, texto: string): Promise<void> {
 
 export const whatsappService = {
   async iniciarVinculo(userId: string, numeroBruto: string) {
+    if (!obterConfigOpenWA() || !numeroBot()) {
+      throw new ValidationError("O administrador ainda precisa configurar o WhatsApp do FinanceOps.");
+    }
     const numero = normalizarNumero(numeroBruto);
     if (numero.replace("+", "").length < 8) {
       throw new ValidationError("Número de telefone inválido.");
@@ -50,8 +61,9 @@ export const whatsappService = {
 
   async status(userId: string) {
     const telefone = await telefoneWhatsappRepository.buscarPorUsuario(userId);
-    if (!telefone) return { vinculado: false, verificado: false, numero: null as string | null };
-    return { vinculado: true, verificado: telefone.verificado, numero: telefone.numero };
+    const integracao = { provedor: obterConfigOpenWA() ? "openwa" : null, configurado: Boolean(obterConfigOpenWA() && numeroBot()), numeroBot: numeroBot() };
+    if (!telefone) return { ...integracao, vinculado: false, verificado: false, numero: null as string | null };
+    return { ...integracao, vinculado: true, verificado: telefone.verificado, numero: telefone.numero };
   },
 
   async desvincular(userId: string) {

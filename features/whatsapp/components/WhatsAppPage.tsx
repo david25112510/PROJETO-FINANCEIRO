@@ -24,10 +24,17 @@ export function WhatsAppPage() {
     let cancelado = false;
 
     async function carregar() {
-      setCarregando(true);
-      const resposta = await buscarStatusWhatsapp();
-      if (!cancelado && resposta.sucesso && resposta.dados) setStatus(resposta.dados);
-      if (!cancelado) setCarregando(false);
+      try {
+        const resposta = await buscarStatusWhatsapp();
+        if (!cancelado) {
+          if (resposta.sucesso && resposta.dados) setStatus(resposta.dados);
+          else setErro(resposta.erro?.mensagem ?? "Não foi possível carregar o WhatsApp.");
+        }
+      } catch {
+        if (!cancelado) setErro("Não foi possível conectar. Atualize a página para tentar novamente.");
+      } finally {
+        if (!cancelado) setCarregando(false);
+      }
     }
 
     carregar();
@@ -35,6 +42,12 @@ export function WhatsAppPage() {
       cancelado = true;
     };
   }, [refreshKey]);
+
+  useEffect(() => {
+    if (!status?.vinculado || status.verificado || !status.configurado) return;
+    const timer = setInterval(() => setRefreshKey((key) => key + 1), 5000);
+    return () => clearInterval(timer);
+  }, [status?.vinculado, status?.verificado, status?.configurado]);
 
   async function handleVincular(event: FormEvent) {
     event.preventDefault();
@@ -48,17 +61,23 @@ export function WhatsAppPage() {
       }
       setVinculo(resposta.dados);
       setRefreshKey((k) => k + 1);
+    } catch {
+      setErro("Não foi possível conectar. Tente novamente.");
     } finally {
       setEnviando(false);
     }
   }
 
   async function handleDesvincular() {
+    setErro(null);
     setEnviando(true);
     try {
-      await desvincularWhatsapp();
+      const resposta = await desvincularWhatsapp();
+      if (!resposta.sucesso) { setErro(resposta.erro?.mensagem ?? "Não foi possível desvincular."); return; }
       setVinculo(null);
       setRefreshKey((k) => k + 1);
+    } catch {
+      setErro("Não foi possível desvincular. Tente novamente.");
     } finally {
       setEnviando(false);
     }
@@ -73,22 +92,21 @@ export function WhatsAppPage() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700">
-        Nenhum provedor de WhatsApp Business API está conectado neste ambiente ainda. O vínculo e o histórico já
-        funcionam de ponta a ponta; falta apenas conectar um provedor real (Meta Cloud API, Twilio etc.) para o bot
-        enviar e receber mensagens de verdade.
-      </div>
+      {status && !status.configurado && (
+        <div className="rounded-xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700">
+          O WhatsApp ainda não está disponível. O administrador precisa concluir a conexão do número do FinanceOps.
+        </div>
+      )}
+      {status?.configurado && status.numeroBot && (
+        <p className="text-sm text-graphite-600">Envie os comandos para o WhatsApp do FinanceOps: <strong>+{status.numeroBot}</strong>.</p>
+      )}
 
       {carregando && <div className="h-40 animate-pulse rounded-xl border border-graphite-200 bg-graphite-50" />}
 
+      {erro && <p role="alert" className="rounded-lg bg-danger-50 px-3.5 py-2.5 text-sm text-danger-600">{erro}</p>}
+
       {!carregando && status && (
         <div className="rounded-xl border border-graphite-200 bg-surface p-5 shadow-sm">
-          {erro && (
-            <p role="alert" className="mb-4 rounded-lg bg-danger-50 px-3.5 py-2.5 text-sm text-danger-600">
-              {erro}
-            </p>
-          )}
-
           {status.verificado && (
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
@@ -126,13 +144,13 @@ export function WhatsAppPage() {
                 {vinculo.codigo}
               </p>
               <p className="text-xs text-graphite-400">
-                Válido até {new Date(vinculo.expiraEm).toLocaleTimeString("pt-BR")}. Isso só funcionará depois que um
-                provedor de WhatsApp estiver conectado a este ambiente.
+                Válido até {new Date(vinculo.expiraEm).toLocaleTimeString("pt-BR")}. A confirmação será atualizada automaticamente.
               </p>
+              {status.numeroBot && <a className="text-sm font-semibold text-navy-700 underline" href={`https://wa.me/${status.numeroBot}?text=${encodeURIComponent(vinculo.codigo)}`} target="_blank" rel="noreferrer">Abrir WhatsApp para confirmar</a>}
             </div>
           )}
 
-          {!status.vinculado && (
+          {!status.verificado && status.configurado && (
             <form onSubmit={handleVincular} noValidate className="flex flex-col gap-3">
               <FormField
                 label="Número de WhatsApp"
@@ -143,7 +161,7 @@ export function WhatsAppPage() {
                 disabled={enviando}
               />
               <Button type="submit" loading={enviando} className="self-start">
-                Vincular número
+                {status.vinculado ? "Gerar novo código" : "Vincular número"}
               </Button>
             </form>
           )}

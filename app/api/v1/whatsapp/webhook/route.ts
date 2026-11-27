@@ -32,6 +32,7 @@ type MensagemMeta = {
 };
 
 export async function POST(req: NextRequest) {
+  if (process.env.WHATSAPP_PROVIDER === "openwa") return new Response("Use o webhook OpenWA", { status: 404 });
   const payloadBruto = await req.text();
 
   if (!verificarAssinaturaWebhook(payloadBruto, req.headers.get("x-hub-signature-256"))) {

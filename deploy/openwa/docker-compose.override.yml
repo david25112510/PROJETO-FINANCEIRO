@@ -1,0 +1,24 @@
+# Copiar para o checkout oficial OpenWA v0.32.1, ao lado de docker-compose.yml.
+# Mantém volumes e configurações oficiais; adiciona HTTPS via Caddy.
+services:
+  openwa-api:
+    image: ghcr.io/rmyndharis/openwa:0.32.1
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OPENWA_DOMAIN: ${OPENWA_DOMAIN:?Defina o domínio do gateway}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - openwa-network
+    depends_on:
+      - openwa-api
+volumes:
+  caddy-data:
+  caddy-config:

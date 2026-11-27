@@ -1,0 +1,3 @@
+{$OPENWA_DOMAIN} {
+    reverse_proxy openwa-api:2785
+}

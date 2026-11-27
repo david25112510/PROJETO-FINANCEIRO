@@ -14,7 +14,8 @@ indicadores de saúde financeira.
 - relatórios por período com exportação em PDF e Excel;
 - importação de arquivos OFX e CSV com detecção de duplicidade;
 - PWA responsivo com shell público para indisponibilidade de rede;
-- base preparada para Open Finance e WhatsApp, ainda sem provedor real.
+- WhatsApp via gateway OpenWA externo, com vínculo de telefone, comandos e proteção contra lançamentos duplicados;
+- base preparada para Open Finance, ainda sem provedor bancário real.
 
 ## Tecnologias
 
@@ -55,6 +56,7 @@ npm run build
 
 O plano de evolução e os riscos conhecidos estão em `docs/ROADMAP.md`.
 O passo a passo para publicar o sistema está em `docs/PUBLICACAO.md`.
+O mesmo guia inclui a instalação do OpenWA e os arquivos de `deploy/openwa/`.
 
 ## Produção
 
