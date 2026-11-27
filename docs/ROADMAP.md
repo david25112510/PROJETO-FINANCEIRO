@@ -1,7 +1,71 @@
 # Análise e roadmap do FinanceOps
 
-Revisão realizada em 11 de setembro de 2026 sobre arquitetura, segurança,
+Revisão inicial realizada em 11 de setembro de 2026 sobre arquitetura, segurança,
 experiência, domínio financeiro, testes e prontidão para publicação.
+Atualização geral em 27 de novembro de 2026, com verificação do GitHub e da produção.
+
+## Verificação de 27 de novembro de 2026
+
+- Após `git fetch origin`, `master` local e `origin/master` estavam no commit
+  `acd6741d39da6976eb8d45423615a562edb6e90a`, sem commits divergentes ou alterações locais.
+- Os cinco últimos pipelines do GitHub Actions estavam concluídos com sucesso.
+  O [pipeline do último commit](https://github.com/david25112510/PROJETO-FINANCEIRO/actions/runs/44436385414)
+  executou lint, testes e build. O status Vercel do mesmo commit também era `success`.
+  Os commits `392327c` e `8c38ca8` também tinham status Vercel `success`.
+- Na verificação local, lint passou e os 31 testes existentes passaram. O Node.js
+  não estava no PATH do terminal; foi usado o runtime Node 24.22.1 disponível na
+  máquina, sem alterar a instalação do projeto ou a configuração global.
+- O build local inicialmente falhou porque o cliente Prisma gerado não continha
+  `PasswordResetToken`. Após `prisma generate`, o build de produção passou,
+  incluindo TypeScript e geração de 53 páginas. Não foram aplicadas migrações
+  nem feitas alterações nos dados do banco nesta revisão.
+- Em produção, `/api/health` retornou HTTP 200 com `status: ok` e `database: ok`.
+  `/login`, `/criar-conta`, `/recuperar-senha` e `/recuperar-senha/redefinir`
+  retornaram HTTP 200; `/dashboard` sem sessão retornou 307 e
+  `/api/v1/receitas` sem sessão retornou 401.
+- Essas verificações não comprovam entrega de e-mail, configuração de variáveis
+  na Vercel, aplicação de todas as migrações, restauração de backups ou os fluxos
+  financeiros autenticados. O health check executa somente `SELECT 1`.
+
+### Commits recentes
+
+| Commit | Mudança | Avaliação |
+| --- | --- | --- |
+| `acd6741` (18/11) | Recuperação de senha por e-mail | Token aleatório armazenado como hash, validade de 30 minutos, consumo e revogação de sessões em transação. Faltam testes dedicados e validação da entrega pelo Resend. |
+| `392327c` (18/11) | Cadastro público com login automático | Funcionalidade implementada, sem confirmação de e-mail. Cadastro, auditoria e criação de sessão não formam uma única operação atômica. |
+| `8c38ca8` (13/09) | Simplificação do dashboard | Mudança visual; não altera o modelo de saldo. |
+| `adf356d` (13/09) | Estilo visual com profundidade | Mudanças em CSS e componentes; falta validação visual automatizada e acessibilidade por teclado. |
+| `911e4c9` (13/09) | Modais renderizados via portal | Resolve sobreposição com o shell. O modal ainda não implementa contenção e restauração de foco. |
+
+### Ordem recomendada para o próximo ciclo
+
+0. Atualizar e validar dependências: `npm audit --json` apontou 22 pacotes
+   sinalizados (1 crítico, 11 altos e 10 moderados), incluindo Next.js 16.3.5,
+   Zod, Prisma e dependências transitivas. A severidade é a do relatório, não
+   uma comprovação de exploração no aplicativo. O Next.js recebeu alertas
+   posteriores à correção de setembro. Não aplicar `npm audit fix --force`
+   indiscriminadamente: a sugestão para ExcelJS envolve mudança incompatível.
+1. Proteger pagamentos, aportes e quitações contra atualizações concorrentes,
+   incluindo auditoria na mesma transação. Os serviços atuais calculam o novo
+   saldo depois de uma leitura e depois gravam o valor absoluto.
+2. Criptografar segredos TOTP, armazenar hashes dos códigos de backup e consumi-los
+   atomicamente. A redefinição de senha também deve invalidar logins 2FA pendentes;
+   hoje `passwordResetTokenRepository.resetPassword` revoga sessões, mas não
+   remove registros de `LoginPendente`.
+3. Usar limitação de tentativas compartilhada. `lib/rateLimit.ts` mantém um `Map`
+   por processo, que não garante um limite global entre instâncias da Vercel.
+4. Adicionar testes de integração com PostgreSQL para cadastro, recuperação,
+   sessões, isolamento entre usuários e concorrência financeira. Os dois commits
+   de autenticação de novembro não adicionaram testes. O CI não provisiona banco.
+5. Validar Resend com uma conta controlada, monitorar disponibilidade e falhas de
+   envio e realizar um teste de restauração em banco separado. Garantir isolamento
+   entre produção e previews antes de habilitar migrações em previews.
+6. Consolidar contas financeiras, razão de movimentações e conciliação; depois
+   ampliar integrações e relatórios. O saldo do dashboard não é saldo bancário:
+   agrega receitas, despesas e compras do período.
+
+Esta atualização documenta a revisão; não implementa as correções acima nem
+substitui uma auditoria completa de segurança ou testes de ponta a ponta.
 
 ## Estado atual
 
@@ -65,6 +129,9 @@ WhatsApp expõem a experiência planejada, porém não têm provedores reais.
 
 ## Riscos e limites conhecidos
 
+- A auditoria de dependências de 27/11 ampliou o conjunto de alertas: há avisos
+  em dependências de execução, incluindo Next.js e Zod, além das ferramentas
+  auxiliares. As observações históricas abaixo não substituem essa triagem atual.
 - O Prisma mais recente ainda traz alertas em ferramentas auxiliares usadas no
   desenvolvimento. Esses caminhos não fazem parte do servidor PostgreSQL em
   execução, mas devem continuar sendo monitorados.

@@ -30,6 +30,12 @@ Next.js 16, React 19, TypeScript, PostgreSQL, Prisma, Tailwind CSS e Zod.
 
 Não use as credenciais de exemplo em ambientes publicados.
 
+Depois de atualizar o código com `git pull`, execute `npm ci` se o lockfile
+mudou. Se o schema Prisma mudou, regenere o cliente com `npx prisma generate`
+e aplique as migrações no banco local com `npm run db:deploy` antes de iniciar
+o aplicativo. Um cliente antigo pode causar erros de TypeScript mesmo com o
+código sincronizado com o GitHub.
+
 ## Verificações
 
 ```bash
