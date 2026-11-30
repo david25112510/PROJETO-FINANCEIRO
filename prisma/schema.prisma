@@ -341,8 +341,25 @@ model Divida {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
+  historico HistoricoDivida[]
+
   @@index([userId])
   @@map("dividas")
+}
+
+/// Fotografias do saldo informado; reduções também podem ser descontos, não só pagamentos.
+model HistoricoDivida {
+  id            String   @id @default(cuid())
+  dividaId      String
+  divida        Divida   @relation(fields: [dividaId], references: [id], onDelete: Cascade)
+  saldoAnterior Decimal? @db.Decimal(12, 2)
+  saldoAtual    Decimal  @db.Decimal(12, 2)
+  tipo          String
+  observacao    String?
+  createdAt     DateTime @default(now())
+
+  @@index([dividaId, createdAt])
+  @@map("historico_dividas")
 }
 
 enum SistemaAmortizacao {

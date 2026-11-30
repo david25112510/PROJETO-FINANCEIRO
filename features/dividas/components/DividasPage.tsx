@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { DividaFormModal } from "@/features/dividas/components/DividaFormModal";
 import { DividaQuitacaoModal } from "@/features/dividas/components/DividaQuitacaoModal";
+import { DividaSaldoModal } from "@/features/dividas/components/DividaSaldoModal";
+import { calcularProgressoDivida } from "@/services/dividas/progressoDivida";
 import { excluirDivida, listarDividas, type DividaDto } from "@/features/dividas/api";
 import { formatarData, formatarMoeda } from "@/lib/format";
 
@@ -14,6 +16,7 @@ export function DividasPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [modalNovaAberto, setModalNovaAberto] = useState(false);
+  const [dividaAtualizando, setDividaAtualizando] = useState<DividaDto | null>(null);
   const [dividaQuitando, setDividaQuitando] = useState<DividaDto | null>(null);
   const [chaveModalQuitacao, setChaveModalQuitacao] = useState(0);
   const [dividaExcluindo, setDividaExcluindo] = useState<DividaDto | null>(null);
@@ -100,10 +103,7 @@ export function DividasPage() {
       {estado === "sucesso" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {dividas.map((divida) => {
-            const percentualPago =
-              divida.valorOriginal > 0
-                ? Math.round(((divida.valorOriginal - divida.valorAtual) / divida.valorOriginal) * 100)
-                : 0;
+            const progresso = calcularProgressoDivida(divida.valorOriginal, divida.valorAtual);
 
             return (
               <div key={divida.id} className="flex flex-col gap-3 rounded-xl border border-graphite-200 bg-surface p-5 shadow-sm">
@@ -126,13 +126,20 @@ export function DividasPage() {
                     {formatarMoeda(divida.valorAtual)}
                   </span>
                   <p className="text-xs text-graphite-400">
-                    de {formatarMoeda(divida.valorOriginal)} · {divida.taxaJurosMensal}% a.m. · {percentualPago}% pago
+                    Original: {formatarMoeda(divida.valorOriginal)} · {divida.taxaJurosMensal}% a.m.
+                  </p>
+                  <div role="progressbar" aria-label="Redução do saldo em relação ao valor original" aria-valuenow={progresso.percentualBarra} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-2 overflow-hidden rounded-full bg-graphite-100">
+                    <div className="h-full rounded-full bg-success-500" style={{ width: `${progresso.percentualBarra}%` }} />
+                  </div>
+                  <p className={`mt-2 text-xs ${progresso.reducao < 0 ? "text-danger-600" : "text-success-600"}`}>
+                    {Math.abs(progresso.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {progresso.reducao < 0 ? "acima do valor original" : "de redução do saldo"} · {formatarMoeda(Math.abs(progresso.reducao))}
                   </p>
                 </div>
 
                 <p className="text-xs text-graphite-400">Contratada em {formatarData(divida.dataContratacao)}</p>
 
-                <div className="flex justify-end gap-3 border-t border-graphite-100 pt-3 text-sm">
+                <div className="flex flex-wrap justify-end gap-3 border-t border-graphite-100 pt-3 text-sm">
+                  <button type="button" onClick={() => setDividaAtualizando(divida)} className="font-medium text-navy-600 hover:underline">Atualizar saldo</button>
                   {divida.status === "ATIVA" && (
                     <button type="button" onClick={() => abrirQuitacao(divida)} className="text-navy-600 hover:underline">
                       Quitar
@@ -149,6 +156,7 @@ export function DividasPage() {
       )}
 
       <DividaFormModal open={modalNovaAberto} onClose={() => setModalNovaAberto(false)} onSalvo={recarregar} />
+      {dividaAtualizando && <DividaSaldoModal key={dividaAtualizando.id} divida={dividaAtualizando} onClose={() => setDividaAtualizando(null)} onSalvo={recarregar} />}
 
       <DividaQuitacaoModal
         key={chaveModalQuitacao}

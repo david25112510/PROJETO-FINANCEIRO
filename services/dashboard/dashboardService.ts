@@ -2,6 +2,9 @@ import { receitaRepository } from "@/repositories/receitaRepository";
 import { despesaRepository } from "@/repositories/despesaRepository";
 import { compraRepository } from "@/repositories/compraRepository";
 import { cache } from "@/lib/cache";
+import { prisma } from "@/lib/prisma";
+import { calcularEvolucaoFinanceira, type MesFinanceiro } from "./saudeFinanceira";
+import { calcularProgressoDivida } from "@/services/dividas/progressoDivida";
 
 const TTL_CACHE_MS = 60_000;
 
@@ -11,6 +14,10 @@ export type IndicadoresDashboard = {
   despesasMes: number;
   variacaoSaldoPercentual: number | null;
   atualizadoEm: string;
+  saudeFinanceira: {
+    meses: MesFinanceiro[];
+    dividas: { original: number; atual: number; quantidade: number; reducao: number; percentual: number; percentualBarra: number };
+  };
 };
 
 function inicioDoMes(data: Date): Date {
@@ -49,6 +56,10 @@ export const dashboardService = {
       receitasMesAnterior,
       despesasDiretasMesAnterior,
       comprasMesAnterior,
+      historicoReceitas,
+      historicoDespesas,
+      historicoCompras,
+      dividas,
     ] = await Promise.all([
       receitaRepository.somaPorPeriodo(userId, inicioAtual, fimAtual),
       despesaRepository.somaPorPeriodo(userId, inicioAtual, fimAtual),
@@ -56,6 +67,10 @@ export const dashboardService = {
       receitaRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
       despesaRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
       compraRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
+      prisma.receita.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
+      prisma.despesa.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
+      prisma.compra.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
+      prisma.divida.findMany({ where: { userId }, select: { valorOriginal: true, valorAtual: true } }),
     ]);
 
     const despesasMes = despesasDiretasMes + comprasMes;
@@ -69,6 +84,14 @@ export const dashboardService = {
       despesasMes,
       variacaoSaldoPercentual: calcularVariacaoPercentual(saldoMes, saldoMesAnterior),
       atualizadoEm: new Date().toISOString(),
+      saudeFinanceira: {
+        meses: calcularEvolucaoFinanceira(hoje, historicoReceitas.map(r => ({ data: r.data, valor: Number(r.valor) })), [...historicoDespesas, ...historicoCompras].map(r => ({ data: r.data, valor: Number(r.valor) }))),
+        dividas: (() => {
+          const original = dividas.reduce((total, d) => total + Math.round(Number(d.valorOriginal) * 100), 0) / 100;
+          const atual = dividas.reduce((total, d) => total + Math.round(Number(d.valorAtual) * 100), 0) / 100;
+          return { original, atual, quantidade: dividas.length, ...calcularProgressoDivida(original, atual) };
+        })(),
+      },
     };
 
     cache.set(cacheKey, indicadores, TTL_CACHE_MS);

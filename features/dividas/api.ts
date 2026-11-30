@@ -15,6 +15,7 @@ export type DividaDto = {
   status: StatusDivida;
   dataQuitacao: string | null;
   observacoes: string | null;
+  historico: { id: string; saldoAnterior: number | null; saldoAtual: number; tipo: string; observacao: string | null; createdAt: string }[];
 };
 
 export type DividaFormValues = {
@@ -54,7 +55,7 @@ export async function criarDivida(valores: DividaFormValues) {
   );
 }
 
-export async function atualizarDivida(id: string, valores: Partial<DividaFormValues>) {
+export async function atualizarDivida(id: string, valores: Partial<DividaFormValues> & { saldoEsperado?: number; motivoAtualizacao?: string }) {
   return json<DividaDto>(
     await fetch(`/api/v1/dividas/${id}`, {
       method: "PATCH",

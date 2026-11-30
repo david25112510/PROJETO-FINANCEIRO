@@ -3,6 +3,7 @@
 import { IndicatorCard } from "@/components/ui/IndicatorCard";
 import { useDashboardIndicadores } from "@/features/dashboard/hooks/useDashboardIndicadores";
 import { formatarMoeda, formatarPercentual } from "@/lib/format";
+import { SaudeFinanceiraChart } from "./SaudeFinanceiraChart";
 
 export function IndicadoresGrid() {
   const { estado, dados } = useDashboardIndicadores();
@@ -14,6 +15,7 @@ export function IndicadoresGrid() {
     dados && dados.receitasMes > 0 ? ((dados.receitasMes - dados.despesasMes) / dados.receitasMes) * 100 : null;
 
   return (
+    <>
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <IndicatorCard
         titulo="Saldo do mês"
@@ -56,5 +58,9 @@ export function IndicadoresGrid() {
         mensagemVazio="Sem base para cálculo ainda"
       />
     </div>
+    {estado === "sucesso" && dados && <SaudeFinanceiraChart dados={dados.saudeFinanceira} />}
+    {estado === "carregando" && <div aria-label="Carregando saúde financeira" className="h-80 animate-pulse rounded-xl bg-graphite-50" />}
+    {estado === "erro" && <p role="alert" className="text-sm text-danger-600">Não foi possível carregar o gráfico de saúde financeira. Atualize a página para tentar novamente.</p>}
+    </>
   );
 }

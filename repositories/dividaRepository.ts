@@ -20,12 +20,12 @@ export type UpdateDividaInput = Partial<Omit<CreateDividaInput, "userId">> & {
 };
 
 export const dividaRepository = {
-  async findAllForUser(userId: string): Promise<Divida[]> {
-    return prisma.divida.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
+  async findAllForUser(userId: string) {
+    return prisma.divida.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, include: { historico: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10 } } });
   },
 
-  async findById(id: string, userId: string): Promise<Divida | null> {
-    return prisma.divida.findFirst({ where: { id, userId } });
+  async findById(id: string, userId: string) {
+    return prisma.divida.findFirst({ where: { id, userId }, include: { historico: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10 } } });
   },
 
   async create(data: CreateDividaInput): Promise<Divida> {

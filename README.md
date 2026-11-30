@@ -9,7 +9,8 @@ indicadores de saúde financeira.
 - cadastro público de contas, recuperação de senha por e-mail e autenticação com sessões, bloqueio por tentativas e 2FA por TOTP;
 - receitas e despesas simples, recorrentes ou parceladas;
 - cartões, compras parceladas, ciclos de fatura e pagamentos;
-- dívidas, simulação de quitação e financiamentos Price/SAC;
+- dívidas com atualização de saldo, histórico de evolução, simulação de quitação e financiamentos Price/SAC;
+- gráfico interativo de saúde financeira com receitas, despesas e margem mensal dos últimos seis meses, além da redução dos saldos de dívidas;
 - metas financeiras e sugestão de aporte;
 - relatórios por período com exportação em PDF e Excel;
 - importação de arquivos OFX e CSV com detecção de duplicidade;
@@ -20,6 +21,30 @@ indicadores de saúde financeira.
 ## Tecnologias
 
 Next.js 16, React 19, TypeScript, PostgreSQL, Prisma, Tailwind CSS e Zod.
+
+## Acompanhamento de dívidas e saúde financeira
+
+Em **Dívidas → Atualizar saldo**, informe o valor devido ao credor e, se desejar,
+o motivo. O histórico mostra os dez registros mais recentes; as mudanças mais
+antigas continuam armazenadas. Saldo zero marca a dívida como quitada; um novo
+saldo positivo reabre a dívida. Atualizações e pagamentos são serializados por
+dívida e gravados junto do histórico e da auditoria. Uma atualização baseada
+em saldo desatualizado é recusada para evitar sobrescrever outra alteração.
+
+A redução é `(valor original − saldo atual) / valor original × 100`. Ela não
+significa necessariamente valor pago: também pode resultar de descontos. Juros
+que elevem o saldo acima do original são apresentados como aumento.
+Atualizar ou quitar uma dívida não cria automaticamente uma despesa.
+
+No dashboard, selecione um mês nas barras para consultar receitas, despesas
+(incluindo compras de cartão), saldo e margem. A margem é
+`(receitas − despesas) / receitas × 100`; sem receita ela não é calculada.
+Meses vazios não recebem uma avaliação positiva. Os dados são os lançamentos
+cadastrados, inclusive futuros dentro do mês, não uma classificação de crédito
+nem uma análise de patrimônio, reserva ou financiamentos.
+
+A migração `20261130120000_historico_dividas` preserva as dívidas existentes e
+registra seu saldo atual como ponto inicial, sem inventar pagamentos passados.
 
 ## Configuração local
 
