@@ -4,6 +4,13 @@ import { getCurrentUser } from "@/lib/session";
 import { UnauthorizedError } from "@/lib/errors";
 import { compraService } from "@/services/cartoes/compraService";
 
+export const GET = createApiHandler(async (_req, { params }) => {
+  const user = await getCurrentUser();
+  if (!user) throw new UnauthorizedError();
+  const { id } = await params;
+  return ok(await compraService.listarPorCartao(id, user.id));
+});
+
 export const POST = createApiHandler(async (req, { params }) => {
   const user = await getCurrentUser();
   if (!user) throw new UnauthorizedError();

@@ -9,6 +9,10 @@ import type { EstadoComponente } from "@/components/ui/IndicatorCard";
 import { CompraFormModal } from "@/features/cartoes/components/CompraFormModal";
 import { PagamentoFaturaModal } from "@/features/cartoes/components/PagamentoFaturaModal";
 import {
+  buscarCompraEdicao,
+  listarComprasCartao,
+  type CompraResumoDto,
+  type CompraEdicaoDto,
   buscarCartao,
   buscarFatura,
   excluirCompra,
@@ -40,6 +44,9 @@ function nomeMes(mes: number): string {
 }
 
 export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
+  const [compras, setCompras] = useState<CompraResumoDto[]>([]);
+  const [estadoCompras, setEstadoCompras] = useState<EstadoComponente>("carregando");
+  const [compraEditando, setCompraEditando] = useState<CompraEdicaoDto | null>(null);
   const [cartao, setCartao] = useState<CartaoDto | null>(null);
   const [faturas, setFaturas] = useState<FaturaDto[]>([]);
   const [estadoFaturas, setEstadoFaturas] = useState<EstadoComponente>("carregando");
@@ -58,7 +65,19 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
     setRefreshKey((k) => k + 1);
   }
 
+  useEffect(() => {
+    let ativo = true;
+    listarComprasCartao(cartaoId).then(r => {
+      if (!ativo) return;
+      if (!r.sucesso || !r.dados) { setEstadoCompras("erro"); return; }
+      setCompras(r.dados);
+      setEstadoCompras(r.dados.length ? "sucesso" : "vazio");
+    }).catch(() => { if (ativo) setEstadoCompras("erro"); });
+    return () => { ativo = false; };
+  }, [cartaoId, refreshKey]);
+
   function abrirModalCompra() {
+    setCompraEditando(null);
     setChaveModalCompra((k) => k + 1);
     setModalCompraAberto(true);
   }
@@ -140,6 +159,17 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
     };
   }, [faturaSelecionadaId, refreshKey]);
 
+  async function handleEditarCompra(compra: { id: string }) {
+    setErroAcao(null);
+    try {
+      const resposta = await buscarCompraEdicao(compra.id);
+      if (!resposta.sucesso || !resposta.dados) { setErroAcao(resposta.erro?.mensagem ?? "Não foi possível abrir a compra."); return; }
+      setCompraEditando(resposta.dados);
+      setChaveModalCompra(k => k + 1);
+      setModalCompraAberto(true);
+    } catch { setErroAcao("Falha de conexão. Tente novamente."); }
+  }
+
   async function handleExcluirCompra(compra: CompraDto) {
     setErroAcao(null);
     try {
@@ -164,7 +194,7 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
           <span>{c.descricao}</span>
           {c.totalParcelas && (
             <span className="text-xs text-graphite-400">
-              Parcela {c.parcelaAtual}/{c.totalParcelas}
+              Parcela {c.parcelaAtual}/{c.totalParcelas} · {c.parcelasRestantes ?? "—"} restantes
             </span>
           )}
         </div>
@@ -177,9 +207,10 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
       cabecalho: "",
       className: "text-right whitespace-nowrap",
       renderizar: (c) => (
+        <div className="flex justify-end gap-3"><button type="button" onClick={() => handleEditarCompra(c)} className="text-sm text-navy-600 hover:underline">Editar compra</button>
         <button type="button" onClick={() => handleExcluirCompra(c)} className="text-sm text-danger-600 hover:underline">
-          Excluir
-        </button>
+          Excluir parcela
+        </button></div>
       ),
     },
   ];
@@ -203,7 +234,7 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
         </div>
         <Button onClick={abrirModalCompra}>
           <IconPlus className="size-4" />
-          Compra / saldo existente
+          Cadastrar compra
         </Button>
       </div>
 
@@ -212,6 +243,21 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
           {erroAcao}
         </p>
       )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Todas as compras do cartão</h2>
+        <p className="text-sm text-graphite-500">Edite a compra para atualizar suas parcelas. Uma parcela deixa de contar como restante quando sua fatura é totalmente paga.</p>
+        <DataTable<CompraResumoDto> linhas={compras} chaveLinha={c => c.id} estado={estadoCompras}
+          mensagemVazio="Cadastre suas compras atuais e antigas para atualizar o limite e as faturas."
+          pagina={1} totalPaginas={1} onMudarPagina={() => {}}
+          colunas={[
+            { chave: "descricao", cabecalho: "Compra", renderizar: c => c.descricao },
+            { chave: "valor", cabecalho: "Valor original", renderizar: c => formatarMoeda(c.valorOriginal) },
+            { chave: "parcelas", cabecalho: "Parcelas", renderizar: c => `${c.totalParcelas} no total · ${c.parcelasRestantes} restantes` },
+            { chave: "pagas", cabecalho: "Pagas antes do cadastro", renderizar: c => String(c.parcelasPagasAntes) },
+            { chave: "acoes", cabecalho: "", renderizar: c => <button type="button" className="text-sm text-navy-600 hover:underline" onClick={() => handleEditarCompra(c)}>Editar compra</button> },
+          ]} />
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
         <div className="flex flex-col gap-2">
@@ -287,6 +333,7 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
         open={modalCompraAberto}
         onClose={() => setModalCompraAberto(false)}
         cartaoId={cartaoId}
+        editando={compraEditando}
         onSalvo={recarregar}
       />
 

@@ -53,14 +53,27 @@ No crédito, selecione o cartão, informe o valor total e se a compra é parcela
 O sistema distribui os centavos e cria faturas mensais consecutivas, atualizando
 o limite usado pelo total ainda devido. Compras aparecem também na lista de despesas.
 
-Em **Cartões → abrir cartão → Compra / saldo existente**, escolha
-**Valor já gasto / compromisso futuro** para cadastrar compromissos ainda não
-registrados. Informe o mês de fechamento da primeira fatura, o total restante
-e, se aplicável, quantas parcelas faltam. Valores diferentes em cada mês devem
-ser lançados separadamente. O cadastro adiciona valores; não substitui o total existente.
+Em **Cartões → abrir cartão → Cadastrar compra**, escolha **Compra já realizada**.
+Informe o valor total original, a data da compra, o número total de parcelas,
+quantas já foram pagas antes do cadastro e o mês de fechamento da próxima fatura.
+Exemplo: R$ 1.200 em 12 parcelas, com 5 pagas, ocupa R$ 700 do limite e gera as
+parcelas 6/12 até 12/12. O histórico anterior não gera débitos novos no caixa.
+Compras totalmente quitadas podem ser registradas com todas as parcelas pagas:
+preservam o valor original e geram um registro de referência com valor a cobrar zero.
+
+A tabela **Todas as compras do cartão** mostra valor original, parcelas totais e
+restantes, com **Editar compra** para corrigir os dados e recalcular toda a série
+em uma única operação. Quando uma fatura da série já possui pagamento registrado,
+somente descrição, categoria e observações podem ser corrigidas; os valores pagos
+são preservados. Uma parcela é considerada quitada quando toda a sua fatura foi paga;
+pagamentos parciais liberam limite, mas não são atribuídos arbitrariamente a uma compra.
+Os cadastros antigos não têm seu histórico original inventado pela migração.
 
 Em **Pagar fatura**, registre pagamento integral ou parcial, inclusive antecipado.
 O valor diminui o **Saldo atual disponível**, libera limite e fica no histórico.
+Também aparece na lista de despesas como **Pagamento de cartão — nome do cartão**,
+identificado como saída de caixa. As receitas originais permanecem intactas.
+Esse lançamento usa o registro de pagamento existente, sem criar uma segunda despesa.
 O registro não realiza pagamento bancário. Reenvios com a mesma chave de pagamento
 são processados uma só vez. Compras de faturas com pagamentos não podem ser excluídas;
 cartões com pagamentos devem ser desativados para preservar o histórico financeiro.

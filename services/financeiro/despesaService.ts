@@ -68,16 +68,25 @@ export const despesaService = {
       ...(filtro.busca ? { descricao: { contains: filtro.busca, mode: "insensitive" as const } } : {}),
       ...((filtro.dataInicio || filtro.dataFim) ? { data: { ...(filtro.dataInicio ? { gte: filtro.dataInicio } : {}), ...(filtro.dataFim ? { lte: filtro.dataFim } : {}) } } : {}) };
     const take = paginacao.page * paginacao.pageSize;
-    const [diretas, compras, totalDiretas, totalCompras] = await Promise.all([
+    const buscaPagamento = filtro.busca?.toLocaleLowerCase("pt-BR");
+    const wherePagamento = {
+      fatura: { cartao: { userId, ...(buscaPagamento && !"pagamento de cartão".includes(buscaPagamento) ? { nome: { contains: filtro.busca, mode: "insensitive" as const } } : {}) } },
+      ...(filtro.categoriaId ? { id: "__sem_categoria_de_pagamento__" } : {}),
+      ...((filtro.dataInicio || filtro.dataFim) ? { createdAt: { ...(filtro.dataInicio ? { gte: filtro.dataInicio } : {}), ...(filtro.dataFim ? { lte: filtro.dataFim } : {}) } } : {}),
+    };
+    const [diretas, compras, totalDiretas, totalCompras, pagamentos, totalPagamentos] = await Promise.all([
       prisma.despesa.findMany({ where, include: { categoria: true }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
       prisma.compra.findMany({ where, include: { categoria: true, cartao: { select: { nome: true } } }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
       prisma.despesa.count({ where }), prisma.compra.count({ where }),
+      prisma.pagamentoFatura.findMany({ where: wherePagamento, include: { fatura: { include: { cartao: true } } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take }),
+      prisma.pagamentoFatura.count({ where: wherePagamento }),
     ]);
-    const itens = [...diretas.map(d => ({ ...serializarValor(d), cartaoId: null })),
-      ...compras.map(c => ({ ...serializarValor(c), formaPagamento: "CREDITO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null }))]
+    const itens = [...diretas.map(d => ({ ...serializarValor(d), cartaoId: null, pagamentoFatura: false })),
+      ...compras.map(c => ({ ...serializarValor(c), formaPagamento: "CREDITO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null, pagamentoFatura: false })),
+      ...pagamentos.map(p => ({ id: p.id, descricao: `Pagamento de cartão — ${p.fatura.cartao.nome}`, valor: Number(p.valor), data: p.createdAt, categoriaId: null, categoria: null, cartaoId: p.fatura.cartaoId, formaPagamento: "PAGAMENTO_CARTAO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null, grupoParcelamentoId: null, parcelaAtual: null, totalParcelas: null, observacoes: "Saída de caixa; já considerada no saldo disponível. Não soma novamente no consumo.", pagamentoFatura: true }))]
       .sort((a, b) => b.data.getTime() - a.data.getTime() || a.id.localeCompare(b.id))
       .slice((paginacao.page - 1) * paginacao.pageSize, take);
-    return { itens, total: totalDiretas + totalCompras, ...paginacao };
+    return { itens, total: totalDiretas + totalCompras + totalPagamentos, ...paginacao };
   },
 
   async buscarPorId(id: string, userId: string) {

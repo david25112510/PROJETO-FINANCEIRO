@@ -142,7 +142,7 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
       renderizar: (l) => (
         <div className="flex flex-col">
           <span>{l.descricao}</span>
-          {recurso === "despesas" && <span className="text-xs text-graphite-500">{{ PIX: "Pix", DEBITO: "Débito", DINHEIRO: "Dinheiro", CREDITO: "Crédito", NAO_INFORMADO: "Pagamento não informado" }[l.formaPagamento ?? "NAO_INFORMADO"]}</span>}
+          {recurso === "despesas" && <span className="text-xs text-graphite-500">{{ PIX: "Pix", DEBITO: "Débito", DINHEIRO: "Dinheiro", CREDITO: "Crédito", PAGAMENTO_CARTAO: "Saída · pagamento de cartão", NAO_INFORMADO: "Pagamento não informado" }[l.formaPagamento ?? "NAO_INFORMADO"]}</span>}
           {l.totalParcelas && (
             <span className="text-xs text-graphite-400">
               Parcela {l.parcelaAtual}/{l.totalParcelas}
@@ -182,9 +182,9 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
           {l.cartaoId ? <Link href={`/cartoes/${l.cartaoId}`} className="text-sm text-navy-600 hover:underline">Ver fatura</Link> : <button type="button" onClick={() => handleEditar(l)} className="text-sm text-navy-600 hover:underline">
             Editar
           </button>}
-          <button type="button" onClick={() => handleExcluir(l)} className="text-sm text-danger-600 hover:underline">
+          {!l.pagamentoFatura && <button type="button" onClick={() => handleExcluir(l)} className="text-sm text-danger-600 hover:underline">
             Excluir
-          </button>
+          </button>}
         </div>
       ),
     },

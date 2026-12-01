@@ -304,6 +304,9 @@ model PagamentoFatura {
 /// (mesmo padrão de Receita/Despesa) e cada uma pode cair em uma fatura
 /// diferente, conforme sua própria data em relação ao ciclo de fechamento.
 model Compra {
+  valorOriginalCompra Decimal? @db.Decimal(12, 2)
+  dataCompra          DateTime? @db.Date
+  parcelasPagasAntes  Int @default(0)
   id                  String     @id @default(cuid())
   userId              String
   user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -2,6 +2,11 @@ import type { ApiResponse } from "@/lib/api-response";
 
 export type NivelAlerta = "normal" | "atencao" | "critico";
 
+export type CompraResumoDto = { id: string; descricao: string; data: string; valorOriginal: number; totalParcelas: number; parcelasRestantes: number; parcelasPagasAntes: number };
+export async function listarComprasCartao(cartaoId: string) {
+  return json<CompraResumoDto[]>(await fetch(`/api/v1/cartoes/${cartaoId}/compras`));
+}
+
 export type CartaoDto = {
   id: string;
   nome: string;
@@ -32,6 +37,9 @@ export type FaturaDto = {
 };
 
 export type CompraDto = {
+  parcelasRestantes?: number;
+  parcelasPagas?: number;
+  valorOriginalCompra?: number | null;
   id: string;
   descricao: string;
   valor: number;
@@ -55,7 +63,10 @@ export type CartaoFormValues = {
   cor?: string;
 };
 
+export type CompraEdicaoDto = CompraFormValues & { id: string; possuiPagamentos: boolean };
+
 export type CompraFormValues = {
+  parcelasPagasAntes?: number;
   primeiraFatura?: string;
   categoriaId?: string | null;
   descricao: string;
@@ -131,4 +142,11 @@ export async function criarCompra(cartaoId: string, valores: CompraFormValues) {
 
 export async function excluirCompra(id: string) {
   return json<null>(await fetch(`/api/v1/compras/${id}`, { method: "DELETE" }));
+}
+
+export async function buscarCompraEdicao(id: string) {
+  return json<CompraEdicaoDto>(await fetch(`/api/v1/compras/${id}`));
+}
+export async function atualizarCompra(id: string, cartaoId: string, valores: CompraFormValues) {
+  return json<{ atualizado: boolean }>(await fetch(`/api/v1/compras/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...valores, cartaoId }) }));
 }

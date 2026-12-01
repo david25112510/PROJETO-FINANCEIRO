@@ -27,8 +27,17 @@ export const faturaService = {
     await faturaCicloService.fecharFaturasVencidas(userId);
     const f = await faturaRepository.findByIdComCompras(id);
     if (!f || f.cartao.userId !== userId) throw new NotFoundError("Fatura não encontrada.");
+    const todas = await prisma.compra.findMany({ where: { cartaoId: f.cartaoId, userId }, include: { fatura: true } });
+    const totais = new Map<string, number>();
+    for (const c of todas) totais.set(c.faturaId, (totais.get(c.faturaId) ?? 0) + Math.round(Number(c.valor) * 100));
+    const resumo = (c: typeof todas[number]) => {
+      const grupo = todas.filter(g => c.grupoParcelamentoId ? g.grupoParcelamentoId === c.grupoParcelamentoId : g.id === c.id);
+      const restantes = grupo.filter(g => Math.round(Number(g.fatura.valorPago) * 100) < (totais.get(g.faturaId) ?? 0) && Number(g.valor) > 0).length;
+      return { parcelasRestantes: restantes, parcelasPagas: Math.min(c.totalParcelas ?? 1, c.parcelasPagasAntes + grupo.length - restantes),
+        valorOriginalCompra: c.valorOriginalCompra === null ? null : Number(c.valorOriginalCompra) };
+    };
     return { ...f, valorTotal: await faturaRepository.somaCompras(id), valorPago: Number(f.valorPago),
-      compras: f.compras.map(serializarValor), pagamentos: f.pagamentos.map(serializarValor) };
+      compras: f.compras.map(c => ({ ...serializarValor(c), ...resumo(todas.find(t => t.id === c.id)!) })), pagamentos: f.pagamentos.map(serializarValor) };
   },
   async pagar(id: string, userId: string, input: PagarFaturaDto) {
     const dados = pagarFaturaSchema.parse(input);
