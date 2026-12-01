@@ -46,7 +46,34 @@ nem uma análise de patrimônio, reserva ou financiamentos.
 A migração `20261130120000_historico_dividas` preserva as dívidas existentes e
 registra seu saldo atual como ponto inicial, sem inventar pagamentos passados.
 
-## Configuração local
+## Gastos, cartão e saldo disponível
+
+Em **Despesas → Novo lançamento**, escolha Pix, débito, dinheiro ou crédito.
+No crédito, selecione o cartão, informe o valor total e se a compra é parcelada.
+O sistema distribui os centavos e cria faturas mensais consecutivas, atualizando
+o limite usado pelo total ainda devido. Compras aparecem também na lista de despesas.
+
+Em **Cartões → abrir cartão → Compra / saldo existente**, escolha
+**Valor já gasto / compromisso futuro** para cadastrar compromissos ainda não
+registrados. Informe o mês de fechamento da primeira fatura, o total restante
+e, se aplicável, quantas parcelas faltam. Valores diferentes em cada mês devem
+ser lançados separadamente. O cadastro adiciona valores; não substitui o total existente.
+
+Em **Pagar fatura**, registre pagamento integral ou parcial, inclusive antecipado.
+O valor diminui o **Saldo atual disponível**, libera limite e fica no histórico.
+O registro não realiza pagamento bancário. Reenvios com a mesma chave de pagamento
+são processados uma só vez. Compras de faturas com pagamentos não podem ser excluídas;
+cartões com pagamentos devem ser desativados para preservar o histórico financeiro.
+
+O saldo disponível soma receitas até hoje, subtrai despesas diretas até hoje e
+todos os pagamentos de fatura (incluindo os totais de pagamentos antigos).
+É um saldo calculado pelos lançamentos, não uma consulta ao banco.
+Compras no crédito entram nas despesas e no gráfico mensal, mas só saem do caixa
+ao pagar a fatura. O pagamento não é somado novamente às despesas do mês.
+Lançamentos antigos permanecem com forma de pagamento “Não informado”; a migração
+não converte despesas antigas em compras nem inventa datas para pagamentos antigos.
+
+## Instalação local
 
 1. Copie `.env.example` para `.env` e ajuste os valores.
 2. Instale as dependências com `npm install`.

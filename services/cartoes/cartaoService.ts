@@ -2,7 +2,8 @@ import { z } from "zod";
 import { cartaoRepository } from "@/repositories/cartaoRepository";
 import { faturaRepository } from "@/repositories/faturaRepository";
 import { auditLogRepository } from "@/repositories/auditLogRepository";
-import { NotFoundError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 
 export const criarCartaoSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(40),
@@ -76,10 +77,12 @@ export const cartaoService = {
   },
 
   async excluir(id: string, userId: string) {
-    const existente = await cartaoRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Cartão não encontrado.");
-
-    await cartaoRepository.delete(id, userId);
-    await auditLogRepository.create({ userId, action: "DELETE", entity: "Cartao", entityId: id });
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      if (!await tx.cartao.findFirst({ where: { id, userId } })) throw new NotFoundError("Cartão não encontrado.");
+      if (await tx.fatura.count({ where: { cartaoId: id, valorPago: { gt: 0 } } })) throw new ValidationError("Este cartão tem pagamentos registrados. Desative o cartão para preservar seu saldo e histórico.");
+      await tx.cartao.delete({ where: { id } });
+      await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Cartao", entityId: id } });
+    });
   },
 };

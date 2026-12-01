@@ -34,7 +34,7 @@ export const faturaRepository = {
   async findByIdComCompras(id: string) {
     return prisma.fatura.findUnique({
       where: { id },
-      include: { compras: { include: { categoria: true }, orderBy: { data: "desc" } }, cartao: true },
+      include: { compras: { include: { categoria: true }, orderBy: { data: "desc" } }, cartao: true, pagamentos: { orderBy: { createdAt: "desc" } } },
     });
   },
 
@@ -57,15 +57,15 @@ export const faturaRepository = {
 
   async calcularSaldoDevedor(cartaoId: string): Promise<number> {
     const [abertas, fechadas] = await Promise.all([
-      prisma.compra.aggregate({ where: { cartaoId, fatura: { status: "ABERTA" } }, _sum: { valor: true } }),
+      prisma.compra.aggregate({ where: { cartaoId }, _sum: { valor: true } }),
       prisma.fatura.aggregate({
-        where: { cartaoId, status: { in: ["FECHADA", "PAGA_PARCIAL"] } },
+        where: { cartaoId },
         _sum: { valorTotal: true, valorPago: true },
       }),
     ]);
 
     const emAberto = Number(abertas._sum.valor ?? 0);
-    const naoQuitado = Number(fechadas._sum.valorTotal ?? 0) - Number(fechadas._sum.valorPago ?? 0);
-    return emAberto + naoQuitado;
+    const naoQuitado = -Number(fechadas._sum.valorPago ?? 0);
+    return (Math.round(emAberto * 100) + Math.round(naoQuitado * 100)) / 100;
   },
 };

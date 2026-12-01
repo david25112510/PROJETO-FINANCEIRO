@@ -208,6 +208,7 @@ model Receita {
 
 /// Lançamento de despesa. Mesma estrutura de recorrência/parcelamento da Receita.
 model Despesa {
+  formaPagamento        String                 @default("NAO_INFORMADO")
   id                    String                 @id @default(cuid())
   userId                String
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -265,6 +266,7 @@ model Cartao {
 /// definitivos após o fechamento; enquanto ABERTA, o total é calculado ao
 /// vivo pela soma das compras vinculadas.
 model Fatura {
+  pagamentos PagamentoFatura[]
   id             String       @id @default(cuid())
   cartaoId       String
   cartao         Cartao       @relation(fields: [cartaoId], references: [id], onDelete: Cascade)
@@ -283,6 +285,19 @@ model Fatura {
   @@unique([cartaoId, mesReferencia, anoReferencia])
   @@index([cartaoId, status])
   @@map("faturas")
+}
+
+/// Saída de caixa, separada da compra para não duplicar o consumo.
+model PagamentoFatura {
+  id        String   @id @default(cuid())
+  faturaId  String
+  fatura    Fatura   @relation(fields: [faturaId], references: [id], onDelete: Restrict)
+  chave     String   @unique
+  valor     Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  @@index([faturaId])
+  @@map("pagamentos_fatura")
 }
 
 /// Compra no cartão. Quando parcelada, cada parcela é uma linha própria

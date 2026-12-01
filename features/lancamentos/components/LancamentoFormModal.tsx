@@ -1,5 +1,7 @@
 "use client";
 
+import { listarCartoes, type CartaoDto } from "@/features/cartoes/api";
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { FormField } from "@/components/ui/FormField";
@@ -54,6 +56,17 @@ export function LancamentoFormModal({
   onSalvo,
 }: Props) {
   const editando = Boolean(lancamentoEditando);
+  const [formaPagamento, setFormaPagamento] = useState(lancamentoEditando?.formaPagamento ?? "PIX");
+  const [cartaoId, setCartaoId] = useState("");
+  const [cartoes, setCartoes] = useState<CartaoDto[]>([]);
+  const [erroCartoes, setErroCartoes] = useState(false);
+  const credito = recurso === "despesas" && formaPagamento === "CREDITO";
+  useEffect(() => {
+    if (!open || recurso !== "despesas") return;
+    let ativo = true;
+    listarCartoes().then(r => { if (ativo) { if (r.sucesso && r.dados) setCartoes(r.dados.filter(c => c.ativo)); else setErroCartoes(true); } }).catch(() => { if (ativo) setErroCartoes(true); });
+    return () => { ativo = false; };
+  }, [open, recurso]);
 
   // O componente pai remonta este modal (via `key`) a cada abertura, então
   // inicializar o estado direto a partir da prop substitui um efeito de reset.
@@ -125,6 +138,7 @@ export function LancamentoFormModal({
       novosErros.valor = "Informe um valor maior que zero.";
     }
     if (!data) novosErros.data = "Informe a data.";
+    if (credito && !cartaoId) novosErros.cartao = "Selecione um cartão.";
     setErros(novosErros);
     if (Object.keys(novosErros).length > 0) return;
 
@@ -132,6 +146,8 @@ export function LancamentoFormModal({
     try {
       if (editando && lancamentoEditando) {
         const resposta = await atualizarLancamento(recurso, lancamentoEditando.id, {
+          formaPagamento: recurso === "despesas" ? formaPagamento : undefined,
+          cartaoId: credito ? cartaoId : undefined,
           categoriaId: categoriaId || null,
           descricao: descricao.trim(),
           valor: valorNumerico,
@@ -144,6 +160,8 @@ export function LancamentoFormModal({
         }
       } else {
         const resposta = await criarLancamento(recurso, {
+          formaPagamento: recurso === "despesas" ? formaPagamento : undefined,
+          cartaoId: credito ? cartaoId : undefined,
           categoriaId: categoriaId || null,
           descricao: descricao.trim(),
           valor: valorNumerico,
@@ -202,7 +220,7 @@ export function LancamentoFormModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
-            label="Valor (R$)"
+            label={repeticao === "parcelado" ? "Valor total (R$)" : "Valor (R$)"}
             type="number"
             step="0.01"
             min="0"
@@ -220,6 +238,24 @@ export function LancamentoFormModal({
             disabled={salvando}
           />
         </div>
+
+        {recurso === "despesas" && <>
+          <Select label="Forma de pagamento" value={formaPagamento} disabled={salvando} onChange={e => { setFormaPagamento(e.target.value); setRepeticao("unico"); }}>
+            <option value="PIX">Pix</option><option value="DEBITO">Débito</option><option value="DINHEIRO">Dinheiro</option>
+            {!editando && <option value="CREDITO">Crédito</option>}
+            {editando && <option value="NAO_INFORMADO">Não informado</option>}
+          </Select>
+          {credito && <>
+            <Select label="Cartão de crédito" value={cartaoId} onChange={e => setCartaoId(e.target.value)} disabled={salvando}>
+              <option value="">Selecione o cartão</option>
+              {cartoes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </Select>
+            {erros.cartao && <p role="alert" className="text-sm text-danger-600">{erros.cartao}</p>}
+            {erroCartoes && <p role="alert">Não foi possível carregar seus cartões. Feche e abra o formulário para tentar novamente.</p>}
+            {!cartoes.length && !erroCartoes && <Link href="/cartoes" className="text-sm text-navy-600 underline">Cadastrar cartão</Link>}
+            <p className="text-sm text-graphite-500">Informe o valor total da compra. As parcelas serão distribuídas nas faturas e ocuparão o limite do cartão. O saldo disponível só diminui ao pagar a fatura.</p>
+          </>}
+        </>}
 
         <Select
           label="Categoria"
@@ -269,14 +305,14 @@ export function LancamentoFormModal({
         {!editando && (
           <>
             <Select
-              label="Repetição"
+              label={credito ? "Foi parcelado?" : "Repetição"}
               value={repeticao}
               onChange={(e) => setRepeticao(e.target.value as Repeticao)}
               disabled={salvando}
             >
-              <option value="unico">Lançamento único</option>
-              <option value="recorrente">Recorrente</option>
-              <option value="parcelado">Parcelado</option>
+              <option value="unico">{credito ? "Não, em uma vez" : "Lançamento único"}</option>
+              {!credito && <option value="recorrente">Recorrente</option>}
+              <option value="parcelado">{credito ? "Sim, parcelado" : "Parcelado"}</option>
             </Select>
 
             {repeticao === "recorrente" && (

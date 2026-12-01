@@ -3,12 +3,14 @@ import { despesaRepository } from "@/repositories/despesaRepository";
 import { compraRepository } from "@/repositories/compraRepository";
 import { cache } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
+import { calcularSaldoAtual } from "@/services/financeiro/saldoService";
 import { calcularEvolucaoFinanceira, type MesFinanceiro } from "./saudeFinanceira";
 import { calcularProgressoDivida } from "@/services/dividas/progressoDivida";
 
 const TTL_CACHE_MS = 60_000;
 
 export type IndicadoresDashboard = {
+  saldoAtual: number;
   saldoMes: number;
   receitasMes: number;
   despesasMes: number;
@@ -41,7 +43,7 @@ export const dashboardService = {
   async getIndicadores(userId: string): Promise<IndicadoresDashboard> {
     const cacheKey = `dashboard:${userId}:resumo`;
     const emCache = cache.get<IndicadoresDashboard>(cacheKey);
-    if (emCache) return emCache;
+    if (emCache) return { ...emCache, saldoAtual: await calcularSaldoAtual(userId) };
 
     const hoje = new Date();
     const inicioAtual = inicioDoMes(hoje);
@@ -79,6 +81,7 @@ export const dashboardService = {
     const saldoMesAnterior = receitasMesAnterior - despesasMesAnterior;
 
     const indicadores: IndicadoresDashboard = {
+      saldoAtual: await calcularSaldoAtual(userId),
       saldoMes,
       receitasMes,
       despesasMes,

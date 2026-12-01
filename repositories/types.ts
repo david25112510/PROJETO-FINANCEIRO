@@ -20,6 +20,7 @@ export type PaginaResultado<T> = {
 };
 
 export type CreateLancamentoInput = {
+  formaPagamento?: string;
   userId: string;
   categoriaId?: string | null;
   descricao: string;

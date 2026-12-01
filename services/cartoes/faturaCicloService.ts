@@ -1,5 +1,7 @@
 import { faturaRepository } from "@/repositories/faturaRepository";
-import { criarDataComDiaLimitado } from "@/services/financeiro/dateUtils";
+import { prisma } from "@/lib/prisma";
+import { dataHojeBrasil } from "@/services/financeiro/saldoService";
+const criarDataComDiaLimitado = (ano: number, mes: number, dia: number) => new Date(Date.UTC(ano, mes, Math.min(dia, new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate())));
 
 export type Ciclo = {
   mesReferencia: number;
@@ -15,10 +17,10 @@ export type Ciclo = {
  * a fatura fecha (1-12).
  */
 export function determinarCiclo(dataCompra: Date, diaFechamento: number, diaVencimento: number): Ciclo {
-  let mes = dataCompra.getMonth();
-  let ano = dataCompra.getFullYear();
+  let mes = dataCompra.getUTCMonth();
+  let ano = dataCompra.getUTCFullYear();
 
-  if (dataCompra.getDate() > diaFechamento) {
+  if (dataCompra.getUTCDate() > diaFechamento) {
     mes += 1;
     if (mes > 11) {
       mes = 0;
@@ -60,11 +62,18 @@ export const faturaCicloService = {
   },
 
   /** Fecha automaticamente toda fatura ABERTA cuja data de fechamento já passou. */
-  async fecharFaturasVencidas(): Promise<void> {
-    const vencidas = await faturaRepository.listarAbertasVencidas(new Date());
-    for (const fatura of vencidas) {
-      const total = await faturaRepository.somaCompras(fatura.id);
-      await faturaRepository.fecharComTotal(fatura.id, total);
+  async fecharFaturasVencidas(userId?: string): Promise<void> {
+    const vencidas = await prisma.fatura.findMany({ where: { status: "ABERTA", dataFechamento: { lt: dataHojeBrasil() }, ...(userId ? { cartao: { userId } } : {}) } });
+    for (const f of vencidas) {
+      await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${f.cartaoId} FOR UPDATE`;
+        const atual = await tx.fatura.findUnique({ where: { id: f.id } });
+        if (!atual || atual.status !== "ABERTA") return;
+        const soma = await tx.compra.aggregate({ where: { faturaId: f.id }, _sum: { valor: true } });
+        const total = soma._sum.valor ?? atual.valorTotal;
+        const status = atual.valorPago.gte(total) ? "PAGA" : atual.valorPago.gt(0) ? "PAGA_PARCIAL" : "FECHADA";
+        await tx.fatura.update({ where: { id: f.id }, data: { valorTotal: total, status } });
+      });
     }
   },
 };

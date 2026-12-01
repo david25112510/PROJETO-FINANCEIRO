@@ -11,6 +11,8 @@ export type CategoriaDto = {
 };
 
 export type LancamentoDto = {
+  formaPagamento?: string;
+  cartaoId?: string | null;
   id: string;
   descricao: string;
   valor: number;
@@ -41,6 +43,8 @@ export type FiltroLancamentos = {
 };
 
 export type LancamentoFormValues = {
+  formaPagamento?: string;
+  cartaoId?: string;
   categoriaId?: string | null;
   descricao: string;
   valor: number;

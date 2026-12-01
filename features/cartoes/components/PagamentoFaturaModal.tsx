@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +15,18 @@ type Props = {
 };
 
 export function PagamentoFaturaModal({ open, onClose, fatura, onSalvo }: Props) {
+  const [saldo, setSaldo] = useState<number | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let ativo = true;
+    fetch("/api/v1/dashboard").then(r => r.json()).then(r => {
+      if (ativo && r.sucesso && typeof r.dados?.saldoAtual === "number") setSaldo(r.dados.saldoAtual);
+    }).catch(() => {});
+    return () => { ativo = false; };
+  }, [open]);
   const saldoDevedor = fatura ? fatura.valorTotal - fatura.valorPago : 0;
 
+  const [chave] = useState(() => crypto.randomUUID());
   const [valor, setValor] = useState(saldoDevedor > 0 ? saldoDevedor.toFixed(2) : "");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -34,7 +44,7 @@ export function PagamentoFaturaModal({ open, onClose, fatura, onSalvo }: Props) 
 
     setSalvando(true);
     try {
-      const resposta = await pagarFatura(fatura.id, valorNumerico);
+      const resposta = await pagarFatura(fatura.id, valorNumerico, chave);
       if (!resposta.sucesso) {
         setErro(resposta.erro?.mensagem ?? "Não foi possível registrar o pagamento.");
         return;
@@ -51,7 +61,7 @@ export function PagamentoFaturaModal({ open, onClose, fatura, onSalvo }: Props) 
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={salvando ? () => {} : onClose}
       title="Pagar fatura"
       footer={
         <>
@@ -75,6 +85,8 @@ export function PagamentoFaturaModal({ open, onClose, fatura, onSalvo }: Props) 
           Saldo devedor: <strong>{formatarMoeda(saldoDevedor)}</strong>
         </p>
 
+        <p className="text-sm text-graphite-600">O valor pago será descontado do saldo atual disponível e liberará limite no cartão. Você pode pagar o total ou parte da fatura. Este registro não faz uma transferência bancária.</p>
+
         <FormField
           label="Valor a pagar (R$)"
           type="number"
@@ -84,6 +96,10 @@ export function PagamentoFaturaModal({ open, onClose, fatura, onSalvo }: Props) 
           onChange={(e) => setValor(e.target.value)}
           disabled={salvando}
         />
+        {saldo !== null && <p className="text-sm text-graphite-600">Saldo atual: <strong>{formatarMoeda(saldo)}</strong>.<br />
+          Saldo após o pagamento: <strong>{formatarMoeda(saldo - (Number(valor.replace(",", ".")) || 0))}</strong>.
+          {Number(valor.replace(",", ".")) > saldo && " O saldo ficará negativo; confira se todas as suas receitas estão cadastradas."}
+        </p>}
       </form>
     </Modal>
   );

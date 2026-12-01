@@ -21,6 +21,8 @@ function hoje(): string {
 }
 
 export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
+  const [existente, setExistente] = useState(false);
+  const [primeiraFatura, setPrimeiraFatura] = useState(hoje().slice(0, 7));
   const [categorias, setCategorias] = useState<CategoriaDto[]>([]);
   const [descricao, setDescricao] = useState("");
   const [valor, setValor] = useState("");
@@ -85,6 +87,7 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
     setSalvando(true);
     try {
       const resposta = await criarCompra(cartaoId, {
+        primeiraFatura: existente ? primeiraFatura : undefined,
         categoriaId: categoriaId || null,
         descricao: descricao.trim(),
         valor: valorNumerico,
@@ -111,7 +114,7 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Nova compra"
+      title="Compra ou saldo já existente"
       size="lg"
       footer={
         <>
@@ -131,6 +134,13 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
           </p>
         )}
 
+        <Select label="O que deseja cadastrar?" value={existente ? "existente" : "nova"} onChange={e => setExistente(e.target.value === "existente")} disabled={salvando}>
+          <option value="nova">Nova compra</option><option value="existente">Valor já gasto / compromisso futuro</option>
+        </Select>
+        {existente && <>
+          <p className="text-sm text-graphite-600">Informe somente valores ainda não cadastrados. Escolha o mês em que a primeira fatura fecha. Para parcelas antigas, informe o total que ainda falta pagar e a quantidade de parcelas restantes. Para valores diferentes por mês, faça um lançamento para cada fatura.</p>
+          <FormField label="Primeira fatura — mês de fechamento" type="month" value={primeiraFatura} onChange={e => setPrimeiraFatura(e.target.value)} disabled={salvando} />
+        </>}
         <FormField
           label="Descrição"
           value={descricao}
@@ -141,7 +151,7 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
-            label="Valor (R$)"
+            label={existente ? "Total ainda a pagar (R$)" : parcelado ? "Valor total da compra (R$)" : "Valor (R$)"}
             type="number"
             step="0.01"
             min="0"
@@ -150,14 +160,14 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
             error={erros.valor}
             disabled={salvando}
           />
-          <FormField
+          {!existente && <FormField
             label="Data da compra"
             type="date"
             value={data}
             onChange={(e) => setData(e.target.value)}
             error={erros.data}
             disabled={salvando}
-          />
+          />}
         </div>
 
         <Select label="Categoria" value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} disabled={salvando}>
@@ -197,12 +207,12 @@ export function CompraFormModal({ open, onClose, cartaoId, onSalvo }: Props) {
             disabled={salvando}
             className="h-4 w-4 rounded border-graphite-300"
           />
-          Compra parcelada
+          {existente ? "Distribuir em parcelas futuras" : "Compra parcelada"}
         </label>
 
         {parcelado && (
           <FormField
-            label="Número de parcelas"
+            label={existente ? "Quantidade de parcelas restantes" : "Número de parcelas"}
             type="number"
             min="2"
             max="60"

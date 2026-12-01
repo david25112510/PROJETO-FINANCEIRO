@@ -1,3 +1,5 @@
+import { compraService } from "@/services/cartoes/compraService";
+import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { despesaRepository } from "@/repositories/despesaRepository";
@@ -14,6 +16,8 @@ const FREQUENCIAS = ["SEMANAL", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL"
 
 export const criarDespesaSchema = z
   .object({
+    formaPagamento: z.enum(["NAO_INFORMADO", "DEBITO", "DINHEIRO", "PIX", "CREDITO"]).optional(),
+    cartaoId: z.string().min(1).optional(),
     categoriaId: z.string().min(1).nullable().optional(),
     descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120),
     valor: z.number().positive("Valor deve ser maior que zero."),
@@ -35,6 +39,7 @@ export const criarDespesaSchema = z
 export type CriarDespesaDto = z.infer<typeof criarDespesaSchema>;
 
 export const atualizarDespesaSchema = z.object({
+  formaPagamento: z.enum(["NAO_INFORMADO", "DEBITO", "DINHEIRO", "PIX"]).optional(),
   categoriaId: z.string().min(1).nullable().optional(),
   descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120).optional(),
   valor: z.number().positive("Valor deve ser maior que zero.").optional(),
@@ -59,8 +64,20 @@ function invalidarCacheDashboard(userId: string) {
 
 export const despesaService = {
   async listar(userId: string, filtro: LancamentoFiltro, paginacao: Paginacao) {
-    const resultado = await despesaRepository.findManyPaginated(userId, filtro, paginacao);
-    return { ...resultado, itens: resultado.itens.map(serializarValor) };
+    const where = { userId, ...(filtro.categoriaId ? { categoriaId: filtro.categoriaId } : {}),
+      ...(filtro.busca ? { descricao: { contains: filtro.busca, mode: "insensitive" as const } } : {}),
+      ...((filtro.dataInicio || filtro.dataFim) ? { data: { ...(filtro.dataInicio ? { gte: filtro.dataInicio } : {}), ...(filtro.dataFim ? { lte: filtro.dataFim } : {}) } } : {}) };
+    const take = paginacao.page * paginacao.pageSize;
+    const [diretas, compras, totalDiretas, totalCompras] = await Promise.all([
+      prisma.despesa.findMany({ where, include: { categoria: true }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
+      prisma.compra.findMany({ where, include: { categoria: true, cartao: { select: { nome: true } } }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
+      prisma.despesa.count({ where }), prisma.compra.count({ where }),
+    ]);
+    const itens = [...diretas.map(d => ({ ...serializarValor(d), cartaoId: null })),
+      ...compras.map(c => ({ ...serializarValor(c), formaPagamento: "CREDITO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null }))]
+      .sort((a, b) => b.data.getTime() - a.data.getTime() || a.id.localeCompare(b.id))
+      .slice((paginacao.page - 1) * paginacao.pageSize, take);
+    return { itens, total: totalDiretas + totalCompras, ...paginacao };
   },
 
   async buscarPorId(id: string, userId: string) {
@@ -72,6 +89,11 @@ export const despesaService = {
   async criar(userId: string, input: CriarDespesaDto) {
     const dados = criarDespesaSchema.parse(input);
     await validarCategoria(userId, dados.categoriaId);
+    if (dados.formaPagamento === "CREDITO") {
+      if (!dados.cartaoId) throw new ValidationError("Selecione o cartão de crédito.");
+      if (dados.recorrente) throw new ValidationError("Selecione compra única ou parcelada para crédito.");
+      return compraService.criar(userId, { ...dados, cartaoId: dados.cartaoId });
+    }
 
     let criadas;
 
@@ -82,6 +104,7 @@ export const despesaService = {
         datas.map((data) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
+          formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
           descricao: dados.descricao,
           valor: dados.valor,
           data,
@@ -98,6 +121,7 @@ export const despesaService = {
         parcelas.map((parcela) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
+          formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
           descricao: dados.descricao,
           valor: parcela.valor,
           data: parcela.data,
@@ -112,6 +136,7 @@ export const despesaService = {
         await despesaRepository.create({
           userId,
           categoriaId: dados.categoriaId ?? null,
+          formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
           descricao: dados.descricao,
           valor: dados.valor,
           data: dados.data,

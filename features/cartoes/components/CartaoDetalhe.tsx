@@ -100,7 +100,8 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
           setFaturaDetalhe(null);
           setEstadoDetalhe("vazio");
         }
-        setFaturaSelecionadaId((atual) => atual ?? resposta.dados![0]?.id ?? null);
+        const pendentes = resposta.dados.filter(f => f.valorTotal > f.valorPago).sort((a, b) => a.dataVencimento.localeCompare(b.dataVencimento));
+        setFaturaSelecionadaId((atual) => atual ?? pendentes[0]?.id ?? resposta.dados![0]?.id ?? null);
       } catch {
         if (!cancelado) setEstadoFaturas("erro");
       }
@@ -183,7 +184,7 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
     },
   ];
 
-  const podePagar = faturaDetalhe && (faturaDetalhe.status === "FECHADA" || faturaDetalhe.status === "PAGA_PARCIAL");
+  const podePagar = faturaDetalhe && faturaDetalhe.valorTotal > faturaDetalhe.valorPago;
 
   return (
     <div className="flex flex-col gap-6">
@@ -202,7 +203,7 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
         </div>
         <Button onClick={abrirModalCompra}>
           <IconPlus className="size-4" />
-          Nova compra
+          Compra / saldo existente
         </Button>
       </div>
 
@@ -265,6 +266,9 @@ export function CartaoDetalhe({ cartaoId }: { cartaoId: string }) {
             </div>
           )}
 
+          {faturaDetalhe && <div className="text-sm text-graphite-600">Pago: {formatarMoeda(faturaDetalhe.valorPago)} · Falta pagar: {formatarMoeda(faturaDetalhe.valorTotal - faturaDetalhe.valorPago)}
+            <ul>{faturaDetalhe.pagamentos?.map(p => <li key={p.id}>Pagamento em {formatarData(p.createdAt)}: {formatarMoeda(p.valor)}</li>)}</ul>
+          </div>}
           <DataTable
             colunas={colunasCompras}
             linhas={faturaDetalhe?.compras ?? []}

@@ -44,7 +44,7 @@ export type CompraDto = {
   observacoes: string | null;
 };
 
-export type FaturaComComprasDto = FaturaDto & { compras: CompraDto[] };
+export type FaturaComComprasDto = FaturaDto & { compras: CompraDto[]; pagamentos: { id: string; valor: number; createdAt: string }[] };
 
 export type CartaoFormValues = {
   nome: string;
@@ -56,6 +56,7 @@ export type CartaoFormValues = {
 };
 
 export type CompraFormValues = {
+  primeiraFatura?: string;
   categoriaId?: string | null;
   descricao: string;
   valor: number;
@@ -108,12 +109,12 @@ export async function buscarFatura(id: string) {
   return json<FaturaComComprasDto>(await fetch(`/api/v1/faturas/${id}`));
 }
 
-export async function pagarFatura(id: string, valor: number) {
+export async function pagarFatura(id: string, valor: number, chave: string) {
   return json<FaturaDto>(
     await fetch(`/api/v1/faturas/${id}/pagar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ valor }),
+      body: JSON.stringify({ valor, chave }),
     }),
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { excluirCompra } from "@/features/cartoes/api";
 import { useEffect, useState } from "react";
 import { DataTable, type Coluna } from "@/components/ui/DataTable";
 import type { EstadoComponente } from "@/components/ui/IndicatorCard";
@@ -116,7 +118,7 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
     setExcluindo(true);
     setErroExclusao(null);
     try {
-      const resposta = await excluirLancamento(recurso, itemExcluindo.id, serieCompleta);
+      const resposta = itemExcluindo.cartaoId ? await excluirCompra(itemExcluindo.id) : await excluirLancamento(recurso, itemExcluindo.id, serieCompleta);
       if (!resposta.sucesso) {
         setErroExclusao(resposta.erro?.mensagem ?? "Não foi possível excluir o lançamento.");
         return;
@@ -140,6 +142,7 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
       renderizar: (l) => (
         <div className="flex flex-col">
           <span>{l.descricao}</span>
+          {recurso === "despesas" && <span className="text-xs text-graphite-500">{{ PIX: "Pix", DEBITO: "Débito", DINHEIRO: "Dinheiro", CREDITO: "Crédito", NAO_INFORMADO: "Pagamento não informado" }[l.formaPagamento ?? "NAO_INFORMADO"]}</span>}
           {l.totalParcelas && (
             <span className="text-xs text-graphite-400">
               Parcela {l.parcelaAtual}/{l.totalParcelas}
@@ -176,9 +179,9 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
       className: "text-right whitespace-nowrap",
       renderizar: (l) => (
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={() => handleEditar(l)} className="text-sm text-navy-600 hover:underline">
+          {l.cartaoId ? <Link href={`/cartoes/${l.cartaoId}`} className="text-sm text-navy-600 hover:underline">Ver fatura</Link> : <button type="button" onClick={() => handleEditar(l)} className="text-sm text-navy-600 hover:underline">
             Editar
-          </button>
+          </button>}
           <button type="button" onClick={() => handleExcluir(l)} className="text-sm text-danger-600 hover:underline">
             Excluir
           </button>

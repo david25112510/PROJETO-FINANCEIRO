@@ -16,6 +16,9 @@ export function IndicadoresGrid() {
 
   return (
     <>
+    <IndicatorCard titulo="Saldo atual disponível" estado={estado} valor={dados ? formatarMoeda(dados.saldoAtual) : undefined}
+      descricao="Receitas e despesas até hoje, descontando os pagamentos de fatura registrados. Compras no crédito saem do saldo ao pagar a fatura."
+      tom={dados && dados.saldoAtual < 0 ? "critico" : "neutro"} />
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <IndicatorCard
         titulo="Saldo do mês"
