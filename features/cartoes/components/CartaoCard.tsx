@@ -27,11 +27,11 @@ export function CartaoCard({
   const disponivel = Math.max(0, cartao.limiteDisponivel);
 
   return (
-    <article className="overflow-hidden rounded-xl border border-graphite-200 bg-surface shadow-sm">
+    <article className="relative overflow-hidden rounded-xl border border-graphite-200 bg-surface shadow-sm">
       <div className="p-5 text-white" style={{ backgroundColor: cartao.cor }}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <Link href={`/cartoes/${cartao.id}`} className="truncate text-lg font-semibold hover:underline">
+            <Link href={`/cartoes/${cartao.id}`} aria-label={`Abrir dashboard do cartão ${cartao.nome}`} className="text-lg font-semibold after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-aqua-500">
               {cartao.nome}
             </Link>
             <p className="mt-1 text-xs text-white/75">{cartao.bandeira || "Cartão cadastrado"}</p>
@@ -77,7 +77,8 @@ export function CartaoCard({
           <span>Vence dia {cartao.diaVencimento}</span>
         </div>
 
-        <div className="flex justify-end gap-3 text-sm">
+        <p className="text-sm font-semibold text-navy-600">Abrir dashboard do cartão →</p>
+        <div className="relative z-10 flex justify-end gap-3 text-sm">
           <button type="button" onClick={onEditar} className="font-medium text-aqua-600 hover:underline">
             Editar
           </button>

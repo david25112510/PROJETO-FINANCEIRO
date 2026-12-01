@@ -93,6 +93,16 @@ it("cartões: parcelas, caixa, pagamentos concorrentes e isolamento", { skip: !p
     const pagaEdicao = await compraService.buscarEdicao(novas[0].id, user.id);
     await compraService.atualizar(novas[0].id, user.id, { ...pagaEdicao, cartaoId: historico.id, descricao: "Geladeira corrigida", data: new Date(pagaEdicao.data) });
     await assert.rejects(compraService.atualizar(novas[0].id, user.id, { ...pagaEdicao, cartaoId: historico.id, valor: 1800, data: new Date(pagaEdicao.data) }), /pagamentos registrados/);
+    const faturaPagaAntes = await prisma.fatura.findUniqueOrThrow({ where: { id: novas[0].faturaId } });
+    await assert.rejects(cartaoService.atualizar(historico.id, outro.id, { limite: 5000 }), /não encontrado/);
+    const cartaoEditado = await cartaoService.atualizar(historico.id, user.id, { nome: "Cartão atualizado", limite: 5000, diaFechamento: 15, diaVencimento: 25 });
+    assert.equal(cartaoEditado.limiteDisponivel, 4250);
+    const faturaPagaDepois = await prisma.fatura.findUniqueOrThrow({ where: { id: novas[0].faturaId } });
+    assert.equal(faturaPagaDepois.dataVencimento.toISOString(), faturaPagaAntes.dataVencimento.toISOString());
+    const futuraAtualizada = await prisma.fatura.findUniqueOrThrow({ where: { id: novas[6].faturaId } });
+    assert.equal(futuraAtualizada.dataFechamento.getUTCDate(), 15);
+    assert.equal(futuraAtualizada.dataVencimento.getUTCDate(), 25);
+    assert.equal(await calcularSaldoAtual(user.id), caixaAntes - 125);
     const quitada = await compraService.criar(user.id, { cartaoId: historico.id, descricao: "Compra já quitada", valor: 500, totalParcelas: 5, parcelasPagasAntes: 5, data: new Date("2026-01-01"), primeiraFatura: "2026-11" });
     assert.equal(quitada[0].valor, 0);
     assert.equal((await cartaoService.buscarPorId(historico.id, user.id)).limiteUsado, 750);

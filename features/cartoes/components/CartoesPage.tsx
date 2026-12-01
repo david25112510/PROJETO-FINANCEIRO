@@ -85,7 +85,7 @@ export function CartoesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-graphite-900">Cartões</h1>
-          <p className="mt-1 text-sm text-graphite-500">Limite, fechamento e faturas dos seus cartões.</p>
+          <p className="mt-1 text-sm text-graphite-500">Clique em um cartão para abrir seu dashboard e gerenciar limites, compras, parcelas e faturas.</p>
         </div>
         <Button onClick={handleNovo}>
           <IconPlus className="size-4" />

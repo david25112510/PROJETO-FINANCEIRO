@@ -48,6 +48,16 @@ registra seu saldo atual como ponto inicial, sem inventar pagamentos passados.
 
 ## Gastos, cartão e saldo disponível
 
+Clique em qualquer área do cartão na lista **Cartões** para abrir seu dashboard
+exclusivo. O painel reúne limite total, utilizado e disponível, parcelas restantes,
+próxima fatura e gráfico dos compromissos futuros. Use **Editar limite e dados**
+para alterar nome, bandeira, cor, limite, datas e ativação; **Lançar gasto** para
+compras novas ou antigas; e as seções **Compras e parcelas** e **Faturas e pagamentos**
+para gerenciar o histórico. Após salvar, os indicadores e listas do cartão são
+recarregados e o dashboard geral usa os mesmos registros financeiros.
+Mudanças nas datas do cartão atualizam faturas futuras sem pagamentos, mantendo
+seus meses de referência; faturas anteriores e pagamentos são preservados.
+
 Em **Despesas → Novo lançamento**, escolha Pix, débito, dinheiro ou crédito.
 No crédito, selecione o cartão, informe o valor total e se a compra é parcelada.
 O sistema distribui os centavos e cria faturas mensais consecutivas, atualizando

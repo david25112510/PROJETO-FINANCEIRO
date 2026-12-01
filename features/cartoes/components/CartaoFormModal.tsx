@@ -21,6 +21,7 @@ export function CartaoFormModal({ open, onClose, cartaoEditando, onSalvo }: Prop
   const [limite, setLimite] = useState(cartaoEditando ? String(cartaoEditando.limite) : "");
   const [diaFechamento, setDiaFechamento] = useState(cartaoEditando ? String(cartaoEditando.diaFechamento) : "1");
   const [diaVencimento, setDiaVencimento] = useState(cartaoEditando ? String(cartaoEditando.diaVencimento) : "10");
+  const [ativo, setAtivo] = useState(cartaoEditando?.ativo ?? true);
   const [cor, setCor] = useState(cartaoEditando?.cor ?? "#2c4a86");
 
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -48,7 +49,8 @@ export function CartaoFormModal({ open, onClose, cartaoEditando, onSalvo }: Prop
     try {
       const valores = {
         nome: nome.trim(),
-        bandeira: bandeira.trim() || undefined,
+        bandeira: bandeira.trim(),
+        ativo,
         limite: limiteNumerico,
         diaFechamento: fechamento,
         diaVencimento: vencimento,
@@ -74,7 +76,7 @@ export function CartaoFormModal({ open, onClose, cartaoEditando, onSalvo }: Prop
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={salvando ? () => {} : onClose}
       title={editando ? "Editar cartão" : "Novo cartão"}
       size="lg"
       footer={
@@ -161,6 +163,7 @@ export function CartaoFormModal({ open, onClose, cartaoEditando, onSalvo }: Prop
             disabled={salvando}
           />
         </div>
+        {editando && <><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ativo} onChange={e => setAtivo(e.target.checked)} disabled={salvando} />Cartão ativo para novas compras</label><p className="text-sm text-graphite-500">Alterações no fechamento e vencimento atualizam as datas das faturas futuras sem pagamentos, mantendo o mês de referência. Faturas anteriores e pagamentos registrados são preservados.</p></>}
       </form>
     </Modal>
   );

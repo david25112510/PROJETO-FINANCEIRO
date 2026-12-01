@@ -3,6 +3,9 @@ import { cartaoRepository } from "@/repositories/cartaoRepository";
 import { faturaRepository } from "@/repositories/faturaRepository";
 import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { prisma } from "@/lib/prisma";
+import { cache } from "@/lib/cache";
+import { determinarCiclo } from "./faturaCicloService";
+import { dataHojeBrasil } from "@/services/financeiro/saldoService";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 
 export const criarCartaoSchema = z.object({
@@ -68,12 +71,22 @@ export const cartaoService = {
 
   async atualizar(id: string, userId: string, input: AtualizarCartaoDto) {
     const dados = atualizarCartaoSchema.parse(input);
-    const existente = await cartaoRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Cartão não encontrado.");
-
-    const atualizado = await cartaoRepository.update(id, userId, dados);
-    await auditLogRepository.create({ userId, action: "UPDATE", entity: "Cartao", entityId: id });
-    return atualizado;
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      const existente = await tx.cartao.findFirst({ where: { id, userId } });
+      if (!existente) throw new NotFoundError("Cartão não encontrado.");
+      const atualizado = await tx.cartao.update({ where: { id }, data: dados });
+      if (existente.diaFechamento !== atualizado.diaFechamento || existente.diaVencimento !== atualizado.diaVencimento) {
+        const futuras = await tx.fatura.findMany({ where: { cartaoId: id, valorPago: 0, dataFechamento: { gte: dataHojeBrasil() } } });
+        for (const f of futuras) {
+          const ciclo = determinarCiclo(new Date(Date.UTC(f.anoReferencia, f.mesReferencia - 1, 1)), atualizado.diaFechamento, atualizado.diaVencimento);
+          await tx.fatura.update({ where: { id: f.id }, data: { dataFechamento: ciclo.dataFechamento, dataVencimento: ciclo.dataVencimento, status: ciclo.dataFechamento < dataHojeBrasil() ? "FECHADA" : "ABERTA" } });
+        }
+      }
+      await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Cartao", entityId: id } });
+    });
+    cache.invalidatePrefix(`dashboard:${userId}`);
+    return this.buscarPorId(id, userId);
   },
 
   async excluir(id: string, userId: string) {
