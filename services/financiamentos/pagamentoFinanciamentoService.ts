@@ -5,15 +5,31 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { calcularSaldoAtual, dataHojeBrasil } from "@/services/financeiro/saldoService";
 import { calcularTabelaAmortizacao } from "./amortizacaoService";
 
+import { calcularEncargosFinanciamento, dataPagamentoSchema } from "./encargosFinanciamento";
+import { dadosContratoSchema } from "./contratoFinanciamentoService";
+
 const numeroSchema = z.number().int().min(1).max(600);
 export const pagarFinanciamentoSchema = z.object({
   numero: numeroSchema,
   valor: z.number().finite().positive().max(9999999999.99).multipleOf(0.01),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v, "Data inválida."),
+  data: dataPagamentoSchema,
+  usarValorCalculado: z.boolean().optional(),
   formaPagamento: z.enum(["PIX", "DEBITO", "DINHEIRO"]),
 });
 
 export const pagamentoFinanciamentoService = {
+  async previa(id: string, userId: string, numero: number, data: string) {
+    numeroSchema.parse(numero); dataPagamentoSchema.parse(data);
+    const f = await prisma.financiamento.findFirst({ where: { id, userId } });
+    if (!f) throw new NotFoundError("Financiamento não encontrado.");
+    if (numero > f.numeroParcelas || numero <= f.parcelasPagasAntes) throw new ValidationError("Selecione uma parcela pendente válida.");
+    if (new Date(data) < f.dataContratacao) throw new ValidationError("Data anterior à contratação.");
+    if (new Date(data) > dataHojeBrasil()) throw new ValidationError("A data do pagamento não pode estar no futuro.");
+    const contratada = await prisma.parcelaContratoFinanciamento.findUnique({ where: { financiamentoId_numero: { financiamentoId: id, numero } } });
+    const base = Number(contratada?.valor ?? f.valorParcelaContratada ?? calcularTabelaAmortizacao(f.sistemaAmortizacao, Number(f.valorTotal), Number(f.taxaJurosMensal), f.numeroParcelas)[numero - 1].valorParcela);
+    const regra = dadosContratoSchema.safeParse(f.dadosContrato).data?.encargosAtraso ?? null;
+    return calcularEncargosFinanciamento(base, contratada?.vencimento.toISOString().slice(0, 10) ?? null, data, regra);
+  },
   async listar(id: string, userId: string) {
     const f = await prisma.financiamento.findFirst({ where: { id, userId }, include: { pagamentos: { include: { despesa: true }, orderBy: { numero: "asc" } } } });
     if (!f) throw new NotFoundError("Financiamento não encontrado.");
@@ -46,11 +62,17 @@ export const pagamentoFinanciamentoService = {
       if (data < f.dataContratacao) throw new ValidationError("O pagamento não pode ser anterior à contratação.");
       const contratada = await tx.parcelaContratoFinanciamento.findUnique({ where: { financiamentoId_numero: { financiamentoId: id, numero: d.numero } } });
       const parcela = calcularTabelaAmortizacao(f.sistemaAmortizacao, Number(f.valorTotal), Number(f.taxaJurosMensal), f.numeroParcelas)[d.numero - 1];
-      const despesa = await tx.despesa.create({ data: { userId, descricao: `Financiamento — ${f.descricao} (${d.numero}/${f.numeroParcelas})`, valor: d.valor, data, formaPagamento: d.formaPagamento, observacoes: "Pagamento integral de parcela de financiamento." } });
+      const base = Number(contratada?.valor ?? f.valorParcelaContratada ?? parcela.valorParcela);
+      const regra = dadosContratoSchema.safeParse(f.dadosContrato).data?.encargosAtraso ?? null;
+      const calculo = calcularEncargosFinanciamento(base, contratada?.vencimento.toISOString().slice(0, 10) ?? null, d.data, regra);
+      if (d.usarValorCalculado && !calculo.configurado) throw new ValidationError("Não há regra de atraso e vencimento cadastrados. Informe o valor do boleto.");
+      if (d.usarValorCalculado && Math.round(d.valor * 100) !== Math.round(calculo.total * 100)) throw new ConflictError("O valor calculado mudou. Atualize a prévia antes de confirmar.");
+      const valorPago = d.usarValorCalculado ? calculo.total : d.valor;
+      const despesa = await tx.despesa.create({ data: { userId, descricao: `Financiamento — ${f.descricao} (${d.numero}/${f.numeroParcelas})`, valor: valorPago, data, formaPagamento: d.formaPagamento, observacoes: d.usarValorCalculado ? `Parcela: R$ ${base.toFixed(2)}; atraso: ${calculo.diasAtraso} dias; multa: R$ ${calculo.multa.toFixed(2)}; juros: R$ ${calculo.juros.toFixed(2)}. Estimativa conforme carnê.` : "Pagamento integral de parcela de financiamento. Valor informado conforme boleto." } });
       await tx.pagamentoFinanciamento.create({ data: { financiamentoId: id, numero: d.numero, valorPrevisto: contratada?.valor ?? f.valorParcelaContratada ?? parcela.valorParcela, despesaId: despesa.id } });
       const pagos = f.parcelasPagasAntes + await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id, numero: { gt: f.parcelasPagasAntes } } });
       if (pagos === f.numeroParcelas) await tx.financiamento.update({ where: { id }, data: { status: "QUITADO" } });
-      await tx.auditLog.create({ data: { userId, action: "PAGAMENTO", entity: "Financiamento", entityId: id, metadata: { numero: d.numero, valor: d.valor, despesaId: despesa.id } } });
+      await tx.auditLog.create({ data: { userId, action: "PAGAMENTO", entity: "Financiamento", entityId: id, metadata: { numero: d.numero, valor: valorPago, despesaId: despesa.id, usarValorCalculado: d.usarValorCalculado ?? false, calculoAtraso: calculo } } });
       return { jaPago: false };
     });
     cache.invalidatePrefix(`dashboard:${userId}`);

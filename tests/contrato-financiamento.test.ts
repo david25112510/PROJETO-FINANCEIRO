@@ -17,8 +17,8 @@ it("contrato real: histórico não duplica pagamentos nem altera caixa; carnê p
     const hoje = dataHojeBrasil().toISOString().slice(0, 10);
     await pagamentos.pagar(f.id, user.id, { numero: 1, valor: 90, data: hoje, formaPagamento: "PIX" });
     const anterior = await prisma.financiamento.findUniqueOrThrow({ where: { id: f.id } });
-    const dadosContrato = { credor: "Banco teste", operacao: "op-teste", contratoCarne: "carne-teste", valorVeiculo: 1200, entrada: 200, valorLiberado: 1000, seguro: 10, registro: 10, avaliacao: 10, iof: 10, taxaAnual: 12, taxaDiaria: 0.03, cetMensal: 1.1, cetAnual: 14, primeiroVencimentoOriginal: "2020-02-01", ultimoVencimentoOriginal: "2021-01-01", fonte: "Documentos fictícios de teste", observacaoVencimentos: "Carnê prevalece." };
-    const input = { descricao: "Contrato conferido", valorTotal: 1000, taxaJurosMensal: 1, numeroParcelas: 12, dataContratacao: "2020-01-01", parcelasPagasAntes: 4, valorParcelaContratada: 100, dadosContrato, parcelas: Array.from({ length: 8 }, (_, i) => ({ numero: i + 5, valor: 100, vencimento: `2027-${String(i + 1).padStart(2, "0")}-16` })) };
+    const dadosContrato = { encargosAtraso: { multaFixa: 2, jurosPor30Dias: 3, fonte: "Carnê de teste" }, credor: "Banco teste", operacao: "op-teste", contratoCarne: "carne-teste", valorVeiculo: 1200, entrada: 200, valorLiberado: 1000, seguro: 10, registro: 10, avaliacao: 10, iof: 10, taxaAnual: 12, taxaDiaria: 0.03, cetMensal: 1.1, cetAnual: 14, primeiroVencimentoOriginal: "2020-02-01", ultimoVencimentoOriginal: "2021-01-01", fonte: "Documentos fictícios de teste", observacaoVencimentos: "Carnê prevalece." };
+    const input = { descricao: "Contrato conferido", valorTotal: 1000, taxaJurosMensal: 1, numeroParcelas: 12, dataContratacao: "2020-01-01", parcelasPagasAntes: 4, valorParcelaContratada: 100, dadosContrato, parcelas: Array.from({ length: 8 }, (_, i) => ({ numero: i + 5, valor: 100, vencimento: `2020-${String(i + 1).padStart(2, "0")}-16` })) };
     await assert.rejects(importarContratoFinanciamento(f.id, "outra-conta", anterior.updatedAt.toISOString(), input), /não encontrado/);
     await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), { ...input, parcelas: input.parcelas.slice(1) }), /incompleto/);
     await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), { ...input, parcelas: [...input.parcelas, input.parcelas[0]] }), /duplicadas/);
@@ -37,6 +37,14 @@ it("contrato real: histórico não duplica pagamentos nem altera caixa; carnê p
     assert.equal(tabela.parcelas[4].juros, null);
     await assert.rejects(pagamentos.pagar(f.id, user.id, { numero: 2, valor: 100, data: hoje, formaPagamento: "PIX" }), /histórico importado/);
     await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), input), /mudou/);
+    const previa = await pagamentos.previa(f.id, user.id, 5, "2020-02-15");
+    assert.equal(previa.total, 105); assert.equal(previa.diasAtraso, 30);
+    await assert.rejects(pagamentos.previa(f.id, "outra-conta", 5, "2020-02-15"), /não encontrado/);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { numero: 5, valor: 100, data: "2020-02-15", formaPagamento: "PIX", usarValorCalculado: true }), /mudou/);
+    const automatico = { numero: 5, valor: 105, data: "2020-02-15", formaPagamento: "PIX" as const, usarValorCalculado: true };
+    await Promise.all([pagamentos.pagar(f.id, user.id, automatico), pagamentos.pagar(f.id, user.id, automatico)]);
+    assert.equal(await calcularSaldoAtual(user.id), -195);
+    await pagamentos.estornar(f.id, user.id, 5);
     await pagamentos.pagar(f.id, user.id, { numero: 5, valor: 98, data: hoje, formaPagamento: "PIX" });
     assert.equal((await pagamentos.listar(f.id, user.id)).pagos, 5);
     assert.equal((await pagamentos.listar(f.id, user.id)).pagamentos.find(p => p.numero === 5)?.valorPrevisto, 100);

@@ -160,6 +160,7 @@ enum FrequenciaRecorrencia {
 }
 
 model Categoria {
+  grupoOrcamento GrupoOrcamento?
   despesasFixas DespesaFixa[]
   id        String        @id @default(cuid())
   userId    String
@@ -210,6 +211,7 @@ model Receita {
 
 /// Lançamento de despesa. Mesma estrutura de recorrência/parcelamento da Receita.
 model Despesa {
+  grupoOrcamento GrupoOrcamento?
   pagamentoFinanciamento PagamentoFinanciamento?
   pagamentoFixo PagamentoDespesaFixa?
   formaPagamento        String                 @default("NAO_INFORMADO")
@@ -238,6 +240,7 @@ model Despesa {
 }
 
 model DespesaFixa {
+  grupoOrcamento GrupoOrcamento?
   id String @id @default(cuid())
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -348,6 +351,7 @@ model PagamentoFatura {
 /// (mesmo padrão de Receita/Despesa) e cada uma pode cair em uma fatura
 /// diferente, conforme sua própria data em relação ao ciclo de fechamento.
 model Compra {
+  grupoOrcamento GrupoOrcamento?
   valorOriginalCompra Decimal? @db.Decimal(12, 2)
   dataCompra          DateTime? @db.Date
   parcelasPagasAntes  Int @default(0)
@@ -437,6 +441,7 @@ enum StatusFinanciamento {
 /// Financiamento de longo prazo (imóvel, veículo) com tabela de amortização
 /// calculada sob demanda (Price ou SAC) — não persistida parcela a parcela.
 model Financiamento {
+  grupoOrcamento GrupoOrcamento?
   id                 String              @id @default(cuid())
   userId             String
   user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -620,4 +625,11 @@ model ParcelaContratoFinanciamento {
  vencimento DateTime @db.Date
  @@unique([financiamentoId, numero])
  @@map("parcelas_contrato_financiamento")
+}
+
+enum GrupoOrcamento {
+ NECESSIDADES
+ DESEJOS
+ PRIORIDADES
+ SEM_GRUPO
 }

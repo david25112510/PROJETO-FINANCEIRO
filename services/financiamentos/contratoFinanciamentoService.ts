@@ -2,10 +2,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { cache } from "@/lib/cache";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { regraAtrasoSchema } from "./encargosFinanciamento";
 
 const dinheiro = z.number().finite().positive().max(9999999999.99).multipleOf(0.01);
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v);
 export const dadosContratoSchema = z.object({
+  encargosAtraso: regraAtrasoSchema.optional(),
   credor: z.string().max(120), operacao: z.string().max(60), contratoCarne: z.string().max(60),
   valorVeiculo: dinheiro, entrada: dinheiro, valorLiberado: dinheiro,
   seguro: dinheiro, registro: dinheiro, avaliacao: dinheiro, iof: dinheiro,
