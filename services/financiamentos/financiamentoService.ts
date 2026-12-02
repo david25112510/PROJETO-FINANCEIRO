@@ -6,7 +6,8 @@ import {
   compararSistemasAmortizacao,
   resumirTabela,
 } from "@/services/financiamentos/amortizacaoService";
-import { NotFoundError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Financiamento } from "@prisma/client";
 
 export const criarFinanciamentoSchema = z.object({
@@ -59,20 +60,25 @@ export const financiamentoService = {
 
   async atualizar(id: string, userId: string, input: AtualizarFinanciamentoDto) {
     const dados = atualizarFinanciamentoSchema.parse(input);
-    const existente = await financiamentoRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Financiamento não encontrado.");
-
-    const atualizado = await financiamentoRepository.update(id, userId, dados);
+    const atualizado = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM financiamentos WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      const f = await tx.financiamento.findFirst({ where: { id, userId } });
+      if (!f) throw new NotFoundError("Financiamento não encontrado.");
+      if (dados.status && dados.status !== f.status && await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id } })) throw new ValidationError("O status deste financiamento é atualizado pelos pagamentos. Use pagar ou estornar parcelas.");
+      return tx.financiamento.update({ where: { id }, data: dados });
+    });
     await auditLogRepository.create({ userId, action: "UPDATE", entity: "Financiamento", entityId: id });
     return serializarFinanciamento(atualizado);
   },
 
   async excluir(id: string, userId: string) {
-    const existente = await financiamentoRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Financiamento não encontrado.");
-
-    await financiamentoRepository.delete(id, userId);
-    await auditLogRepository.create({ userId, action: "DELETE", entity: "Financiamento", entityId: id });
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM financiamentos WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      if (!await tx.financiamento.findFirst({ where: { id, userId } })) throw new NotFoundError("Financiamento não encontrado.");
+      if (await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id } })) throw new ValidationError("Este financiamento tem pagamentos. Preserve o histórico ou estorne os pagamentos antes de excluir.");
+      await tx.financiamento.delete({ where: { id } });
+      await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Financiamento", entityId: id } });
+    });
   },
 
   /** Tabela de amortização do sistema contratado + comparador Price × SAC. */

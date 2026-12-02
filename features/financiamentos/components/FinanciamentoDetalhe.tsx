@@ -13,12 +13,15 @@ import {
 } from "@/features/financiamentos/api";
 import { formatarMoeda } from "@/lib/format";
 
+import { PagamentosFinanciamento } from "./PagamentosFinanciamento";
+
 const PAGE_SIZE = 12;
 
 export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: string }) {
   const [financiamento, setFinanciamento] = useState<FinanciamentoDto | null>(null);
   const [amortizacao, setAmortizacao] = useState<AmortizacaoDto | null>(null);
   const [estado, setEstado] = useState<EstadoComponente>("carregando");
+  const [refresh, setRefresh] = useState(0);
   const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
     return () => {
       cancelado = true;
     };
-  }, [financiamentoId]);
+  }, [financiamentoId, refresh]);
 
   const totalPaginas = amortizacao ? Math.max(1, Math.ceil(amortizacao.parcelas.length / PAGE_SIZE)) : 1;
   const linhasPagina = useMemo(() => {
@@ -98,6 +101,7 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
 
       {estado === "sucesso" && amortizacao && financiamento && (
         <>
+          <PagamentosFinanciamento id={financiamentoId} parcelas={amortizacao.parcelas} quitado={financiamento.status === "QUITADO"} contratacao={financiamento.dataContratacao} onAtualizar={() => setRefresh(r => r + 1)} />
           <div>
             <h2 className="mb-3 text-sm font-semibold text-graphite-700">Comparador de cenários</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -133,7 +137,7 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
                         <dd className="numero-destaque font-semibold text-warning-600">{formatarMoeda(resumo.totalJuros)}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs text-graphite-400">Total pago</dt>
+                        <dt className="text-xs text-graphite-400">Total previsto no contrato</dt>
                         <dd className="numero-destaque font-semibold text-graphite-900">{formatarMoeda(resumo.totalPago)}</dd>
                       </div>
                     </dl>
@@ -144,7 +148,7 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
           </div>
 
           <div>
-            <h2 className="mb-3 text-sm font-semibold text-graphite-700">Tabela de amortização</h2>
+            <h2 className="mb-3 text-sm font-semibold text-graphite-700">Tabela de amortização prevista</h2>
             <DataTable
               colunas={colunas}
               linhas={linhasPagina}

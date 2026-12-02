@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { it } from "node:test";
+
+it("financiamentos: pagamento único, saldo mensal, isolamento, quitação e estorno", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(url.hostname) && url.pathname === "/financeops_test");
+  process.env.DATABASE_URL = url.toString();
+  const { prisma } = await import("@/lib/prisma");
+  const { pagamentoFinanciamentoService: pagamentos } = await import("@/services/financiamentos/pagamentoFinanciamentoService");
+  const { financiamentoService: financiamentos } = await import("@/services/financiamentos/financiamentoService");
+  const { despesaService } = await import("@/services/financeiro/despesaService");
+  const { dashboardService } = await import("@/services/dashboard/dashboardService");
+  const { dataHojeBrasil, calcularSaldoAtual } = await import("@/services/financeiro/saldoService");
+  const user = await prisma.user.create({ data: { name: "Pagamento teste", email: randomUUID() + "@example.test", passwordHash: "test-only" } });
+  const outro = await prisma.user.create({ data: { name: "Outro", email: randomUUID() + "@example.test", passwordHash: "test-only" } });
+  try {
+    const hoje = dataHojeBrasil();
+    await prisma.receita.create({ data: { userId: user.id, descricao: "Receita", valor: 1000, data: hoje } });
+    const f = await financiamentos.criar(user.id, { descricao: "Moto", valorTotal: 200, numeroParcelas: 2, taxaJurosMensal: 0, sistemaAmortizacao: "PRICE", dataContratacao: new Date("2020-01-01") });
+    const input = { numero: 1, valor: 100, data: hoje.toISOString().slice(0, 10), formaPagamento: "PIX" as const };
+    await dashboardService.getIndicadores(user.id);
+    await assert.rejects(pagamentos.pagar(f.id, outro.id, input), /não encontrado/);
+    await assert.rejects(pagamentos.listar(f.id, outro.id), /não encontrado/);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, numero: 3 }), /não existe/);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, valor: 1.001 }));
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, data: "2026-02-30" }));
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, data: "2099-01-01" }), /futura/);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, data: "2019-01-01" }), /contratação/);
+    await Promise.all([pagamentos.pagar(f.id, user.id, input), pagamentos.pagar(f.id, user.id, input)]);
+    assert.equal(await prisma.despesa.count({ where: { userId: user.id } }), 1);
+    assert.equal(await calcularSaldoAtual(user.id), 900);
+    const dash = await dashboardService.getIndicadores(user.id);
+    assert.equal(dash.saldoAtual, 900);
+    assert.equal(dash.saldoMes, 900);
+    assert.equal(dash.despesasMes, 100);
+    assert.equal((await pagamentos.listar(f.id, user.id)).restantes, 1);
+    const d = await prisma.despesa.findFirstOrThrow({ where: { userId: user.id } });
+    await assert.rejects(despesaService.excluir(d.id, user.id), /Estornar/);
+    await assert.rejects(despesaService.atualizar(d.id, user.id, { valor: 5 }), /Estornar/);
+    await assert.rejects(financiamentos.excluir(f.id, user.id), /pagamentos/);
+    await assert.rejects(financiamentos.atualizar(f.id, user.id, { status: "QUITADO" }), /status/);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { ...input, valor: 110 }), /já paga/);
+    await pagamentos.pagar(f.id, user.id, { ...input, numero: 2, valor: 95 });
+    assert.equal((await financiamentos.buscarPorId(f.id, user.id)).status, "QUITADO");
+    assert.equal(await calcularSaldoAtual(user.id), 805);
+    await assert.rejects(pagamentos.estornar(f.id, outro.id, 2), /não encontrado/);
+    await pagamentos.estornar(f.id, user.id, 2);
+    assert.equal((await financiamentos.buscarPorId(f.id, user.id)).status, "ATIVO");
+    assert.equal(await calcularSaldoAtual(user.id), 900);
+    assert.equal((await dashboardService.getIndicadores(user.id)).saldoMes, 900);
+    await pagamentos.pagar(f.id, user.id, { ...input, numero: 2, valor: 90, data: "2020-02-01" });
+    assert.equal(await calcularSaldoAtual(user.id), 810);
+    assert.equal((await dashboardService.getIndicadores(user.id)).saldoMes, 900);
+    const sac = await financiamentos.criar(user.id, { descricao: "SAC", valorTotal: 1000, numeroParcelas: 2, taxaJurosMensal: 1, sistemaAmortizacao: "SAC", dataContratacao: new Date("2020-01-01") });
+    await pagamentos.pagar(sac.id, user.id, { ...input, numero: 2, valor: 505 });
+    assert.equal((await pagamentos.listar(sac.id, user.id)).pagamentos[0].valorPrevisto, 505);
+    const legado = await financiamentos.criar(user.id, { descricao: "Quitado antigo", valorTotal: 100, numeroParcelas: 1, taxaJurosMensal: 0, sistemaAmortizacao: "PRICE", dataContratacao: new Date("2020-01-01") });
+    await financiamentos.atualizar(legado.id, user.id, { status: "QUITADO" });
+    await assert.rejects(pagamentos.pagar(legado.id, user.id, input), /quitado/);
+  } finally {
+    await prisma.pagamentoFinanciamento.deleteMany({ where: { financiamento: { userId: user.id } } });
+    await prisma.auditLog.deleteMany({ where: { userId: { in: [user.id, outro.id] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [user.id, outro.id] } } });
+    await prisma.$disconnect();
+  }
+});

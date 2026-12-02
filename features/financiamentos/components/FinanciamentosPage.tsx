@@ -116,7 +116,7 @@ export function FinanciamentosPage() {
 
               <div className="flex justify-end gap-3 border-t border-graphite-100 pt-3 text-sm">
                 <Link href={`/financiamentos/${financiamento.id}`} className="text-navy-600 hover:underline">
-                  Ver amortização
+                  Parcelas e pagamentos
                 </Link>
                 <button type="button" onClick={() => setExcluindoAlvo(financiamento)} className="text-danger-600 hover:underline">
                   Excluir

@@ -75,13 +75,13 @@ export const despesaService = {
       ...((filtro.dataInicio || filtro.dataFim) ? { createdAt: { ...(filtro.dataInicio ? { gte: filtro.dataInicio } : {}), ...(filtro.dataFim ? { lte: filtro.dataFim } : {}) } } : {}),
     };
     const [diretas, compras, totalDiretas, totalCompras, pagamentos, totalPagamentos] = await Promise.all([
-      prisma.despesa.findMany({ where, include: { categoria: true, pagamentoFixo: { select: { id: true } } }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
+      prisma.despesa.findMany({ where, include: { categoria: true, pagamentoFixo: { select: { id: true } }, pagamentoFinanciamento: { select: { financiamentoId: true } } }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
       prisma.compra.findMany({ where, include: { categoria: true, cartao: { select: { nome: true } } }, orderBy: [{ data: "desc" }, { id: "asc" }], take }),
       prisma.despesa.count({ where }), prisma.compra.count({ where }),
       prisma.pagamentoFatura.findMany({ where: wherePagamento, include: { fatura: { include: { cartao: true } } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take }),
       prisma.pagamentoFatura.count({ where: wherePagamento }),
     ]);
-    const itens = [...diretas.map(d => ({ ...serializarValor(d), despesaFixa: Boolean(d.pagamentoFixo), cartaoId: null, pagamentoFatura: false })),
+    const itens = [...diretas.map(d => ({ ...serializarValor(d), financiamentoId: d.pagamentoFinanciamento?.financiamentoId ?? null, despesaFixa: Boolean(d.pagamentoFixo), cartaoId: null, pagamentoFatura: false })),
       ...compras.map(c => ({ ...serializarValor(c), formaPagamento: "CREDITO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null, pagamentoFatura: false })),
       ...pagamentos.map(p => ({ id: p.id, descricao: `Pagamento de cartão — ${p.fatura.cartao.nome}`, valor: Number(p.valor), data: p.createdAt, categoriaId: null, categoria: null, cartaoId: p.fatura.cartaoId, formaPagamento: "PAGAMENTO_CARTAO", recorrente: false, frequenciaRecorrencia: null, grupoRecorrenciaId: null, grupoParcelamentoId: null, parcelaAtual: null, totalParcelas: null, observacoes: "Saída de caixa; já considerada no saldo disponível. Não soma novamente no consumo.", pagamentoFatura: true }))]
       .sort((a, b) => b.data.getTime() - a.data.getTime() || a.id.localeCompare(b.id))
@@ -167,6 +167,7 @@ export const despesaService = {
   },
 
   async atualizar(id: string, userId: string, input: AtualizarDespesaDto) {
+    if (await prisma.pagamentoFinanciamento.findFirst({ where: { despesaId: id, despesa: { userId } } })) throw new ValidationError("Use Estornar no financiamento para corrigir este pagamento.");
     if (await prisma.pagamentoDespesaFixa.findFirst({ where: { despesaId: id, despesa: { userId } } })) throw new ValidationError("Este lançamento é um pagamento de despesa fixa. Use o módulo Despesas fixas para estornar e corrigir.");
     const dados = atualizarDespesaSchema.parse(input);
     await validarCategoria(userId, dados.categoriaId);
@@ -188,6 +189,7 @@ export const despesaService = {
   },
 
   async excluir(id: string, userId: string, opts?: { serieCompleta?: boolean }) {
+    if (await prisma.pagamentoFinanciamento.findFirst({ where: { despesaId: id, despesa: { userId } } })) throw new ValidationError("Use Estornar no financiamento para corrigir este pagamento.");
     if (await prisma.pagamentoDespesaFixa.findFirst({ where: { despesaId: id, despesa: { userId } } })) throw new ValidationError("Use Estornar no módulo Despesas fixas para desfazer este pagamento e atualizar a previsão.");
     const despesa = await despesaRepository.findById(id, userId);
     if (!despesa) throw new NotFoundError("Despesa não encontrada.");

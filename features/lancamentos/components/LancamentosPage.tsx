@@ -179,10 +179,10 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
       className: "text-right whitespace-nowrap",
       renderizar: (l) => (
         <div className="flex justify-end gap-3">
-          {l.despesaFixa ? <Link href="/despesas-fixas" className="text-sm text-navy-600 hover:underline">Ver despesa fixa</Link> : l.cartaoId ? <Link href={`/cartoes/${l.cartaoId}`} className="text-sm text-navy-600 hover:underline">Ver fatura</Link> : <button type="button" onClick={() => handleEditar(l)} className="text-sm text-navy-600 hover:underline">
+          {l.financiamentoId ? <Link href={`/financiamentos/${l.financiamentoId}`} className="text-sm text-navy-600 hover:underline">Ver financiamento</Link> : l.despesaFixa ? <Link href="/despesas-fixas" className="text-sm text-navy-600 hover:underline">Ver despesa fixa</Link> : l.cartaoId ? <Link href={`/cartoes/${l.cartaoId}`} className="text-sm text-navy-600 hover:underline">Ver fatura</Link> : <button type="button" onClick={() => handleEditar(l)} className="text-sm text-navy-600 hover:underline">
             Editar
           </button>}
-          {!l.pagamentoFatura && !l.despesaFixa && <button type="button" onClick={() => handleExcluir(l)} className="text-sm text-danger-600 hover:underline">
+          {!l.financiamentoId && !l.pagamentoFatura && !l.despesaFixa && <button type="button" onClick={() => handleExcluir(l)} className="text-sm text-danger-600 hover:underline">
             Excluir
           </button>}
         </div>
