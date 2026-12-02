@@ -170,3 +170,14 @@ O mesmo guia inclui a instalação do OpenWA e os arquivos de `deploy/openwa/`.
 
 Os valores de conexão e autenticação são configurados somente nos ambientes
 protegidos. O repositório contém apenas os nomes das variáveis necessárias.
+# Planejamento de despesas fixas
+
+Em **Despesas fixas → Editar**, configure o percentual anual (0 desativa), o primeiro mês de reajuste e os lembretes pelo WhatsApp. O valor cadastrado é a base anterior ao primeiro reajuste; o percentual é aplicado nesse mês e a cada 12 meses, de forma composta, arredondando centavos a cada aniversário. Não há busca automática de IPCA/IGP-M. Os pagamentos preservam seu valor previsto histórico.
+
+A previsão mostra o mês atual e os 11 seguintes, com total, valores previstos, pagos e pendentes. Inclui reajustes e exclui despesas pausadas/não iniciadas, preservando pagamentos já feitos. Não projeta receitas, cartões ou despesas variáveis e não altera o caixa.
+
+O cron `/api/cron/despesas-fixas` executa diariamente às 12h UTC (9h de Brasília, com variação de até uma hora no plano Hobby). Configure `CRON_SECRET` como segredo aleatório de produção antes de publicar. O endpoint recusa chamadas sem o Bearer correto. Referências: [autenticação e concorrência](https://vercel.com/docs/cron-jobs/manage-cron-jobs), [limites do agendamento](https://vercel.com/docs/cron-jobs/usage-and-pricing).
+
+Lembretes são opt-in por despesa, de 0 a 7 dias antes do vencimento, somente para telefone ativo/verificado. A janela inclui o dia do vencimento, permitindo agendamento posterior ao cadastro e atravessando viradas de mês. Pagas, pausadas e ainda não iniciadas são ignoradas. Cada despesa/competência possui uma reserva única persistente, compartilhando a trava de edição/pagamento. Após reservar, há uma única tentativa: resposta bem-sucedida marca `ENVIADO`; erro/timeout marca `NAO_CONFIRMADO`; interrupção pode deixar `EM_ENVIO`. Nos dois últimos casos a interface informa envio sem confirmação e **não há repetição automática**, pois o gateway pode ter aceitado a mensagem antes de falhar a resposta. `ENVIADO` significa aceito pelo gateway, não confirmação de leitura no celular. Uma pequena corrida com um pagamento posterior à reserva é tratada no texto do lembrete (“se acabou de pagar, desconsidere”).
+
+Com OpenWA local, computador, Docker, sessão WhatsApp, gateway e túnel precisam continuar funcionando. Túnel temporário pode mudar de URL ao reiniciar; atualize `OPENWA_BASE_URL` e publique novamente. Cada execução tem orçamento de 40 segundos antes de iniciar outra tentativa (timeout de envio: 8 segundos; função: 60 segundos). Execuções incompletas retornam `incompleto: true`; monitore os logs caso a quantidade de contas cresça. Os testes usam transporte falso e PostgreSQL local, sem enviar mensagens reais.

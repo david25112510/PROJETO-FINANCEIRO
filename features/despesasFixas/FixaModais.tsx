@@ -19,6 +19,10 @@ export function CadastroFixaModal({ item, sugestao, categorias, onCategoria, onC
   const [inicio, setInicio] = useState(item?.cadastro.inicioMes ?? hojeBrasil().slice(0, 7));
   const [categoria, setCategoria] = useState(item?.cadastro.categoriaId ?? "");
   const [observacoes, setObservacoes] = useState(item?.cadastro.observacoes ?? "");
+  const [percentual, setPercentual] = useState(String(item?.cadastro.reajustePercentual ?? 0));
+  const [primeiroReajuste, setPrimeiroReajuste] = useState(item?.cadastro.primeiroReajusteMes ?? "");
+  const [lembrete, setLembrete] = useState(item?.cadastro.lembreteWhatsapp ?? false);
+  const [dias, setDias] = useState(String(item?.cadastro.lembreteDias ?? 3));
   const [novaCategoria, setNovaCategoria] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [criando, setCriando] = useState(false);
@@ -37,7 +41,7 @@ export function CadastroFixaModal({ item, sugestao, categorias, onCategoria, onC
     if (!categoria) { setErro("Selecione ou crie uma categoria."); return; }
     setSalvando(true);
     try {
-      await apiFixas(item ? "/" + item.id : "", item ? "PATCH" : "POST", { descricao, categoriaId: categoria, valorPrevisto: Number(valor.replace(",", ".")), diaVencimento: Number(dia), inicioMes: inicio, observacoes });
+      await apiFixas(item ? "/" + item.id : "", item ? "PATCH" : "POST", { descricao, categoriaId: categoria, valorPrevisto: Number(valor.replace(",", ".")), diaVencimento: Number(dia), inicioMes: inicio, observacoes, reajustePercentual: Number(percentual), primeiroReajusteMes: Number(percentual) > 0 ? primeiroReajuste : null, lembreteWhatsapp: lembrete, lembreteDias: Number(dias) });
       onSalvo(); onClose();
     } catch (e) { setErro(e instanceof Error ? e.message : "Falha de conexão."); }
     finally { setSalvando(false); }
@@ -55,6 +59,18 @@ export function CadastroFixaModal({ item, sugestao, categorias, onCategoria, onC
       <Select label="Categoria" value={categoria} onChange={e => setCategoria(e.target.value)} disabled={salvando}><option value="">Selecione</option>{categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select>
       <div className="flex flex-wrap items-end gap-2"><FormField className="flex-1" label="Criar categoria" value={novaCategoria} onChange={e => setNovaCategoria(e.target.value)} disabled={criando || salvando} placeholder="Ex.: Moradia" /><Button type="button" variant="secondary" onClick={adicionarCategoria} loading={criando} disabled={salvando || !novaCategoria.trim()}>Adicionar</Button></div>
       <FormField label="Prever a partir de" type="month" required value={inicio} onChange={e => setInicio(e.target.value)} disabled={salvando} />
+      <fieldset className="space-y-3 rounded-xl border border-graphite-200 p-4">
+        <legend className="px-1 text-sm font-semibold">Reajuste anual</legend>
+        <div className="grid gap-3 sm:grid-cols-2"><FormField label="Percentual ao ano (%)" type="number" min="0" max="100" step="0.01" required value={percentual} onChange={e => setPercentual(e.target.value)} disabled={salvando} />
+        {Number(percentual) > 0 && <FormField label="Primeiro reajuste" type="month" min={inicio} required value={primeiroReajuste} onChange={e => setPrimeiroReajuste(e.target.value)} disabled={salvando} />}</div>
+        <p className="text-xs text-graphite-500">O valor mensal informado é a base antes do primeiro reajuste. O percentual se repete a cada 12 meses, sobre o valor reajustado. Use 0 para desativar. É uma taxa definida por você, sem consulta automática a índices.</p>
+      </fieldset>
+      <fieldset className="space-y-3 rounded-xl border border-graphite-200 p-4">
+        <legend className="px-1 text-sm font-semibold">Lembrete pelo WhatsApp</legend>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={lembrete} onChange={e => setLembrete(e.target.checked)} disabled={salvando} />Receber lembrete desta despesa</label>
+        {lembrete && <Select label="Antecedência" value={dias} onChange={e => setDias(e.target.value)} disabled={salvando}>{Array.from({ length: 8 }, (_, i) => <option key={i} value={i}>{i === 0 ? "No vencimento" : i + " dia(s) antes"}</option>)}</Select>}
+        <p className="text-xs text-graphite-500">Uma tentativa por mês, pela manhã (Brasília). Vincule e verifique seu número na página WhatsApp. O computador com OpenWA e o túnel precisam estar ligados. Contas já pagas ou pausadas não recebem novos lembretes.</p>
+      </fieldset>
       <Textarea label="Observações" value={observacoes} maxLength={500} onChange={e => setObservacoes(e.target.value)} disabled={salvando} placeholder="Ex.: reajuste anual em janeiro" />
       <p className="text-xs text-graphite-500">Vencimentos no dia 29, 30 ou 31 são ajustados ao último dia dos meses mais curtos.</p>
     </form>

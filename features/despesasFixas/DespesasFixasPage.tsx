@@ -11,6 +11,8 @@ import { formatarData, formatarMoeda } from "@/lib/format";
 import { apiFixas, hojeBrasil, type PainelFixas, type ItemFixo } from "./api";
 import { CadastroFixaModal, PagarFixaModal } from "./FixaModais";
 
+import { PrevisaoFixas } from "./PrevisaoFixas";
+
 const ROTULOS: Record<string, string> = { PAGA: "Paga", PENDENTE: "A vencer", ATRASADA: "Atrasada", PAUSADA: "Pausada", FUTURA: "Ainda não iniciada" };
 const CORES: Record<string, string> = { PAGA: "bg-success-50 text-success-600", ATRASADA: "bg-danger-50 text-danger-600", PENDENTE: "bg-navy-50 text-navy-600", PAUSADA: "bg-graphite-100 text-graphite-600", FUTURA: "bg-graphite-100 text-graphite-600" };
 const SUGESTOES = ["Aluguel", "Condomínio", "Internet", "Energia", "Água", "Escola", "Plano de saúde", "Assinaturas"];
@@ -102,6 +104,8 @@ export function DespesasFixasPage() {
             <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{item.descricao}</h2><p className="mt-1 text-xs text-graphite-500">{item.categoria?.nome ?? "Sem categoria"} · Vence {formatarData(item.vencimento)}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${CORES[item.status]}`}>{ROTULOS[item.status]}</span></div>
             <div className="mt-4 flex flex-wrap justify-between gap-2 text-sm"><p>Previsto <strong>{formatarMoeda(item.valorPrevisto)}</strong></p>{item.pagamento && <p className="text-success-600">Pago <strong>{formatarMoeda(item.pagamento.valor)}</strong> em {formatarData(item.pagamento.data)}</p>}</div>
             {item.pagamento && item.pagamento.valor !== item.valorPrevisto && <p className="mt-2 text-xs text-graphite-500">{formatarMoeda(Math.abs(item.pagamento.valor - item.valorPrevisto))} {item.pagamento.valor > item.valorPrevisto ? "acima" : "abaixo"} do previsto.</p>}
+            {item.cadastro.reajustePercentual > 0 && <p className="mt-2 text-xs text-graphite-500">Reajuste anual: {item.cadastro.reajustePercentual}% · primeiro em {item.cadastro.primeiroReajusteMes?.split("-").reverse().join("/")}</p>}
+            {item.cadastro.lembreteWhatsapp && <p className="mt-2 text-xs text-graphite-500">WhatsApp: {item.lembrete?.status === "ENVIADO" ? "lembrete enviado neste mês" : item.lembrete ? "envio sem confirmação; confira a conexão. Não haverá repetição automática neste mês." : item.cadastro.lembreteDias === 0 ? "lembrete no vencimento" : "lembrete " + item.cadastro.lembreteDias + " dia(s) antes"}</p>}
             {emBreve && <p className="mt-2 text-xs font-medium text-warning-600">Vencimento nos próximos 7 dias</p>}
             {item.status === "FUTURA" && <p className="mt-2 text-xs text-graphite-500">Previsão começa em {item.cadastro.inicioMes.split("-").reverse().join("/")}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
@@ -115,9 +119,11 @@ export function DespesasFixasPage() {
         {!itens.length && <p className="py-8 text-sm text-graphite-500">Nenhuma despesa para estes filtros. Cadastre uma despesa fixa ou ajuste a seleção.</p>}
       </div>}
     </section>
+    <PrevisaoFixas key={refresh} refresh={refresh} />
+    <p className="text-sm text-graphite-500">Para receber lembretes, <Link className="text-navy-600 underline" href="/whatsapp">vincule e verifique seu WhatsApp</Link>, depois ative o envio em cada despesa.</p>
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="rounded-2xl border border-graphite-200 bg-surface p-5"><h2 className="font-semibold">Previsão por categoria</h2><div className="mt-4 space-y-3">{[...porCategoria.entries()].map(([id, c]) => <div key={id}><div className="flex justify-between gap-2 text-sm"><span>{c.nome}</span><strong>{formatarMoeda(c.valor)}</strong></div><div className="mt-1 h-2 rounded-full bg-graphite-100"><div className="h-2 rounded-full bg-aqua-500" style={{ width: `${dados?.resumo.previsto ? c.valor / dados.resumo.previsto * 100 : 0}%` }} /></div></div>)}</div></section>
-      <section className="rounded-2xl border border-aqua-500/20 bg-aqua-500/5 p-5"><h2 className="font-semibold">Sugestões para organizar suas contas</h2><p className="mt-2 text-sm text-graphite-600">Comece por moradia, serviços, educação, saúde e assinaturas. Para água e energia, use uma estimativa e ajuste o valor ao pagar.</p><div className="mt-3 flex flex-wrap gap-2">{SUGESTOES.map(s => <button key={s} onClick={() => setCadastro({ item: null, sugestao: s })} className="rounded-full border border-graphite-200 bg-surface px-3 py-1.5 text-xs hover:border-aqua-500">+ {s}</button>)}</div><p className="mt-3 text-xs text-graphite-500">Dica: registre reajustes nas observações e revise assinaturas periodicamente. Se já lançou uma conta como despesa, não a pague novamente aqui.</p></section>
+      <section className="rounded-2xl border border-aqua-500/20 bg-aqua-500/5 p-5"><h2 className="font-semibold">Sugestões para organizar suas contas</h2><p className="mt-2 text-sm text-graphite-600">Comece por moradia, serviços, educação, saúde e assinaturas. Para água e energia, use uma estimativa e ajuste o valor ao pagar.</p><div className="mt-3 flex flex-wrap gap-2">{SUGESTOES.map(s => <button key={s} onClick={() => setCadastro({ item: null, sugestao: s })} className="rounded-full border border-graphite-200 bg-surface px-3 py-1.5 text-xs hover:border-aqua-500">+ {s}</button>)}</div><p className="mt-3 text-xs text-graphite-500">Dica: configure o reajuste anual ao editar a despesa e revise assinaturas periodicamente. Se já lançou uma conta como despesa, não a pague novamente aqui.</p></section>
     </div>
     {cadastro && <CadastroFixaModal item={cadastro.item} sugestao={cadastro.sugestao} categorias={categorias} onCategoria={c => setCategorias(a => [...a, c])} onClose={() => setCadastro(null)} onSalvo={() => recarregar("Previsão salva. Pagamentos anteriores foram preservados.")} />}
     {pagando && dados && <PagarFixaModal item={pagando} mes={mes} saldo={dados.saldoAtual} onClose={() => setPagando(null)} onSalvo={() => recarregar("Pagamento registrado: saída criada e saldo atualizado.")} />}

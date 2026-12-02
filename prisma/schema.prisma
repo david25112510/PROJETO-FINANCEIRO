@@ -250,6 +250,11 @@ model DespesaFixa {
   observacoes String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  reajustePercentual Decimal @default(0) @db.Decimal(5, 2)
+  primeiroReajusteMes String?
+  lembreteWhatsapp Boolean @default(false)
+  lembreteDias Int @default(3)
+  lembretes LembreteDespesaFixa[]
   pagamentos PagamentoDespesaFixa[]
 
   @@index([userId, ativo])
@@ -572,4 +577,16 @@ model EventoOpenWA {
 
   @@index([userId])
   @@map("eventos_openwa")
+}
+
+model LembreteDespesaFixa {
+  id String @id @default(cuid())
+  despesaFixaId String
+  despesaFixa DespesaFixa @relation(fields: [despesaFixaId], references: [id], onDelete: Cascade)
+  competencia String
+  status String @default("EM_ENVIO")
+  createdAt DateTime @default(now())
+  enviadoEm DateTime?
+  @@unique([despesaFixaId, competencia])
+  @@map("lembretes_despesas_fixas")
 }
