@@ -1,9 +1,14 @@
+import type { z } from "zod";
+import type { dadosContratoSchema } from "@/services/financiamentos/contratoFinanciamentoService";
 import type { ApiResponse } from "@/lib/api-response";
 
 export type SistemaAmortizacao = "PRICE" | "SAC";
 export type StatusFinanciamento = "ATIVO" | "QUITADO";
 
 export type FinanciamentoDto = {
+  parcelasPagasAntes: number;
+  valorParcelaContratada: number | null;
+  dadosContrato: z.infer<typeof dadosContratoSchema> | null;
   id: string;
   descricao: string;
   valorTotal: number;
@@ -28,9 +33,11 @@ export type FinanciamentoFormValues = {
 export type ParcelaAmortizacaoDto = {
   numero: number;
   valorParcela: number;
-  juros: number;
-  amortizacao: number;
-  saldoDevedor: number;
+  juros: number | null;
+  amortizacao: number | null;
+  saldoDevedor: number | null;
+  vencimento?: string | null;
+  paga?: boolean;
 };
 
 export type ResumoAmortizacaoDto = {
@@ -41,10 +48,12 @@ export type ResumoAmortizacaoDto = {
 };
 
 export type AmortizacaoDto = {
+  contratual: boolean;
+  totalRestanteNominal: number | null;
   sistemaAmortizacao: SistemaAmortizacao;
   parcelas: ParcelaAmortizacaoDto[];
-  resumo: ResumoAmortizacaoDto;
-  comparador: { price: ResumoAmortizacaoDto; sac: ResumoAmortizacaoDto };
+  resumo: ResumoAmortizacaoDto | null;
+  comparador: { price: ResumoAmortizacaoDto; sac: ResumoAmortizacaoDto } | null;
 };
 
 async function json<T>(res: Response): Promise<ApiResponse<T>> {

@@ -102,7 +102,7 @@ export function FinanciamentosPage() {
                   {financiamento.descricao}
                 </Link>
                 <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-[11px] font-medium text-navy-600">
-                  {financiamento.sistemaAmortizacao}
+                  {financiamento.valorParcelaContratada ? "Contrato / carnê" : financiamento.sistemaAmortizacao}
                 </span>
               </div>
 

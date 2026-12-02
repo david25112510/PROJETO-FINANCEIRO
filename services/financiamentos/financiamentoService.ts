@@ -6,6 +6,7 @@ import {
   compararSistemasAmortizacao,
   resumirTabela,
 } from "@/services/financiamentos/amortizacaoService";
+import { dadosContratoSchema } from "./contratoFinanciamentoService";
 import { prisma } from "@/lib/prisma";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Financiamento } from "@prisma/client";
@@ -33,6 +34,8 @@ export type AtualizarFinanciamentoDto = z.infer<typeof atualizarFinanciamentoSch
 function serializarFinanciamento(financiamento: Financiamento) {
   return {
     ...financiamento,
+    valorParcelaContratada: financiamento.valorParcelaContratada ? Number(financiamento.valorParcelaContratada) : null,
+    dadosContrato: dadosContratoSchema.safeParse(financiamento.dadosContrato).data ?? null,
     valorTotal: Number(financiamento.valorTotal),
     taxaJurosMensal: Number(financiamento.taxaJurosMensal),
   };
@@ -64,7 +67,7 @@ export const financiamentoService = {
       await tx.$queryRaw`SELECT id FROM financiamentos WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
       const f = await tx.financiamento.findFirst({ where: { id, userId } });
       if (!f) throw new NotFoundError("Financiamento não encontrado.");
-      if (dados.status && dados.status !== f.status && await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id } })) throw new ValidationError("O status deste financiamento é atualizado pelos pagamentos. Use pagar ou estornar parcelas.");
+      if (dados.status && dados.status !== f.status && (f.parcelasPagasAntes > 0 || await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id } }))) throw new ValidationError("O status deste financiamento é atualizado pelos pagamentos. Use pagar ou estornar parcelas.");
       return tx.financiamento.update({ where: { id }, data: dados });
     });
     await auditLogRepository.create({ userId, action: "UPDATE", entity: "Financiamento", entityId: id });
@@ -86,6 +89,18 @@ export const financiamentoService = {
     const financiamento = await financiamentoRepository.findById(id, userId);
     if (!financiamento) throw new NotFoundError("Financiamento não encontrado.");
 
+    if (financiamento.valorParcelaContratada) {
+      const cronograma = await prisma.parcelaContratoFinanciamento.findMany({ where: { financiamentoId: id }, orderBy: { numero: "asc" } });
+      const pagos = await prisma.pagamentoFinanciamento.findMany({ where: { financiamentoId: id }, select: { numero: true } });
+      const parcelas = Array.from({ length: financiamento.numeroParcelas }, (_, i) => {
+        const numero = i + 1;
+        const p = cronograma.find(p => p.numero === numero);
+        return { numero, valorParcela: Number(p?.valor ?? financiamento.valorParcelaContratada), juros: null, amortizacao: null, saldoDevedor: null, vencimento: p?.vencimento.toISOString().slice(0, 10) ?? null, paga: numero <= financiamento.parcelasPagasAntes || pagos.some(p => p.numero === numero) };
+      });
+      const pendentes = parcelas.filter(p => !p.paga);
+      return { contratual: true, sistemaAmortizacao: financiamento.sistemaAmortizacao, parcelas, resumo: null, comparador: null,
+        totalRestanteNominal: pendentes.reduce((s, p) => s + Math.round(p.valorParcela * 100), 0) / 100 };
+    }
     const valorTotal = Number(financiamento.valorTotal);
     const taxaJurosMensal = Number(financiamento.taxaJurosMensal);
 
@@ -97,6 +112,8 @@ export const financiamentoService = {
     );
 
     return {
+      contratual: false,
+      totalRestanteNominal: null,
       sistemaAmortizacao: financiamento.sistemaAmortizacao,
       parcelas,
       resumo: resumirTabela(parcelas),

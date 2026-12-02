@@ -35,7 +35,7 @@ export function PagamentosFinanciamento({ id, parcelas, quitado, contratacao, on
     requisitar<Painel>(id).then(r => { if (ativo) { setDados(r); setErro(""); } }).catch(e => { if (ativo) setErro(e.message); });
     return () => { ativo = false; };
   }, [id, tentativa]);
-  const pendentes = parcelas.filter(p => !dados?.pagamentos.some(pg => pg.numero === p.numero));
+  const pendentes = parcelas.filter(p => p.numero > (dados?.historicoPago ?? 0) && !dados?.pagamentos.some(pg => pg.numero === p.numero));
   function escolher(n: number) { setNumero(n); setValor(String(parcelas.find(p => p.numero === n)?.valorParcela ?? "")); }
   function abrir() { escolher(pendentes[0].numero); setData(hoje()); setErro(""); setAviso(""); setAberto(true); }
   async function pagar(e: FormEvent) {
@@ -60,7 +60,8 @@ export function PagamentosFinanciamento({ id, parcelas, quitado, contratacao, on
     {erro && !aberto && !estorno && <p role="alert" className="mt-3 text-sm text-danger-600">{erro} <button className="underline" onClick={() => setTentativa(t => t + 1)}>Tentar novamente</button></p>}
     {aviso && <p role="status" className="mt-3 text-sm text-success-600">{aviso}</p>}
     {!dados ? <p className="mt-4 text-sm">Carregando pagamentos…</p> : <>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-graphite-50 p-4"><p className="text-xs text-graphite-500">Parcelas registradas como pagas</p><strong>{dados.pagos} de {parcelas.length}</strong></div><div className="rounded-xl bg-graphite-50 p-4"><p className="text-xs text-graphite-500">Total pago registrado</p><strong>{formatarMoeda(dados.totalPago)}</strong></div><div className="rounded-xl bg-navy-900 p-4 text-white"><p className="text-xs">Saldo disponível atual</p><strong>{formatarMoeda(dados.saldoAtual)}</strong></div></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-graphite-50 p-4"><p className="text-xs text-graphite-500">Parcelas registradas como pagas</p><strong>{dados.pagos} de {parcelas.length}</strong></div><div className="rounded-xl bg-graphite-50 p-4"><p className="text-xs text-graphite-500">Saídas registradas no sistema</p><strong>{formatarMoeda(dados.totalPago)}</strong></div><div className="rounded-xl bg-navy-900 p-4 text-white"><p className="text-xs">Saldo disponível atual</p><strong>{formatarMoeda(dados.saldoAtual)}</strong></div></div>
+      {dados.historicoPago > 0 && <p className="mt-3 rounded-lg bg-aqua-500/10 p-3 text-sm">Parcelas 1 a {dados.historicoPago} já pagas, conforme histórico informado. A importação não criou débitos retroativos. Saídas que já estavam registradas foram preservadas e não são contadas como parcelas adicionais.</p>}
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-graphite-100" role="progressbar" aria-label="Parcelas pagas" aria-valuenow={dados.pagos} aria-valuemin={0} aria-valuemax={parcelas.length}><div className="h-full bg-aqua-500" style={{ width: `${dados.pagos / parcelas.length * 100}%` }} /></div>
       {quitado && <p className="mt-3 text-sm text-success-600">Financiamento quitado.{dados.restantes > 0 ? " Quitação informada anteriormente; não foram criadas saídas retroativas." : " Todas as parcelas foram registradas."}</p>}
       <p className="mt-3 text-xs text-graphite-500">O pagamento entra em Despesas e reduz o saldo e o resultado do mês da data informada. Não há transferência bancária. Se já lançou essa parcela como despesa, não a registre novamente aqui.</p>
@@ -69,14 +70,14 @@ export function PagamentosFinanciamento({ id, parcelas, quitado, contratacao, on
     {aberto && <Modal open title="Pagar parcela do financiamento" onClose={salvando ? () => {} : () => setAberto(false)} footer={<><Button variant="secondary" disabled={salvando} onClick={() => setAberto(false)}>Cancelar</Button><Button form="pagar-financiamento" type="submit" loading={salvando}>Confirmar pagamento</Button></>}>
       <form id="pagar-financiamento" onSubmit={pagar} className="flex flex-col gap-4">
         {erro && <p role="alert" className="text-sm text-danger-600">{erro}</p>}
-        <Select label="Parcela a pagar" value={numero} onChange={e => escolher(Number(e.target.value))} disabled={salvando}>{pendentes.map(p => <option key={p.numero} value={p.numero}>Parcela {p.numero}/{parcelas.length} — {formatarMoeda(p.valorParcela)}</option>)}</Select>
+        <Select label="Parcela a pagar" value={numero} onChange={e => escolher(Number(e.target.value))} disabled={salvando}>{pendentes.map(p => <option key={p.numero} value={p.numero}>Parcela {p.numero}/{parcelas.length} — {formatarMoeda(p.valorParcela)}{p.vencimento ? " · " + formatarData(p.vencimento) : ""}</option>)}</Select>
         <FormField label="Valor integral pago (R$)" type="number" min="0.01" max="9999999999.99" step="0.01" required value={valor} onChange={e => setValor(e.target.value)} disabled={salvando} />
-        <p className="text-xs text-graphite-500">A tabela sugere o valor; ajuste conforme o boleto, incluindo encargos ou descontos. Este registro marca a parcela inteira como paga, sem recalcular o contrato ou simular amortização antecipada.</p>
+        <p className="text-xs text-graphite-500">O valor sugerido usa o carnê cadastrado, quando disponível, ou a simulação. Ajuste conforme o boleto atualizado, incluindo encargos ou descontos. Este registro marca a parcela inteira como paga, sem recalcular o contrato ou simular amortização antecipada.</p>
         <FormField label="Data do pagamento" type="date" min={contratacao.slice(0, 10)} max={hoje()} required value={data} onChange={e => setData(e.target.value)} disabled={salvando} />
         <Select label="Forma de pagamento" value={forma} onChange={e => setForma(e.target.value)} disabled={salvando}><option value="PIX">Pix</option><option value="DEBITO">Débito</option><option value="DINHEIRO">Dinheiro</option></Select>
         <div className="rounded-xl bg-graphite-50 p-4 text-sm">Saldo atual: {formatarMoeda(dados?.saldoAtual ?? 0)}<br /><strong>Após pagar: {formatarMoeda(saldoDepois)}</strong>{saldoDepois < 0 && <p className="mt-2 text-danger-600">O saldo ficará negativo.</p>}</div>
       </form>
     </Modal>}
-    {estorno && <Modal open title={`Estornar parcela ${estorno}`} onClose={salvando ? () => {} : () => setEstorno(null)} footer={<><Button variant="secondary" disabled={salvando} onClick={() => setEstorno(null)}>Cancelar</Button><Button onClick={estornar} loading={salvando}>Estornar pagamento</Button></>}><p className="text-sm">A saída será removida, o valor voltará ao saldo e a parcela ficará pendente. Não há movimentação bancária.</p>{erro && <p role="alert" className="mt-3 text-danger-600">{erro}</p>}</Modal>}
+    {estorno && <Modal open title={`Estornar parcela ${estorno}`} onClose={salvando ? () => {} : () => setEstorno(null)} footer={<><Button variant="secondary" disabled={salvando} onClick={() => setEstorno(null)}>Cancelar</Button><Button onClick={estornar} loading={salvando}>Estornar pagamento</Button></>}><p className="text-sm">A saída será removida e o valor voltará ao saldo. A parcela ficará pendente, exceto se já fizer parte do histórico pago importado, que será mantido. Não há movimentação bancária.</p>{erro && <p role="alert" className="mt-3 text-danger-600">{erro}</p>}</Modal>}
   </section>;
 }

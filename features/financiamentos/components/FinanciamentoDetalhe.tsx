@@ -11,7 +11,7 @@ import {
   type FinanciamentoDto,
   type ParcelaAmortizacaoDto,
 } from "@/features/financiamentos/api";
-import { formatarMoeda } from "@/lib/format";
+import { formatarData, formatarMoeda } from "@/lib/format";
 
 import { PagamentosFinanciamento } from "./PagamentosFinanciamento";
 
@@ -61,12 +61,17 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
     return amortizacao.parcelas.slice((pagina - 1) * PAGE_SIZE, pagina * PAGE_SIZE);
   }, [amortizacao, pagina]);
 
-  const colunas: Coluna<ParcelaAmortizacaoDto>[] = [
+  const colunas: Coluna<ParcelaAmortizacaoDto>[] = amortizacao?.contratual ? [
+    { chave: "numero", cabecalho: "Parcela", renderizar: p => p.numero },
+    { chave: "vencimento", cabecalho: "Vencimento no carnê", renderizar: p => p.vencimento ? formatarData(p.vencimento) : "Histórico anterior" },
+    { chave: "valorParcela", cabecalho: "Valor nominal", renderizar: p => formatarMoeda(p.valorParcela) },
+    { chave: "paga", cabecalho: "Situação", renderizar: p => p.paga ? "Paga" : p.vencimento && p.vencimento < new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) ? "Vencida" : "Pendente" },
+  ] : [
     { chave: "numero", cabecalho: "#", renderizar: (p) => p.numero },
     { chave: "valorParcela", cabecalho: "Parcela", className: "text-right", renderizar: (p) => formatarMoeda(p.valorParcela) },
-    { chave: "juros", cabecalho: "Juros", className: "text-right", renderizar: (p) => formatarMoeda(p.juros) },
-    { chave: "amortizacao", cabecalho: "Amortização", className: "text-right", renderizar: (p) => formatarMoeda(p.amortizacao) },
-    { chave: "saldoDevedor", cabecalho: "Saldo devedor", className: "text-right", renderizar: (p) => formatarMoeda(p.saldoDevedor) },
+    { chave: "juros", cabecalho: "Juros", className: "text-right", renderizar: (p) => p.juros === null ? "—" : formatarMoeda(p.juros) },
+    { chave: "amortizacao", cabecalho: "Amortização", className: "text-right", renderizar: (p) => p.amortizacao === null ? "—" : formatarMoeda(p.amortizacao) },
+    { chave: "saldoDevedor", cabecalho: "Saldo devedor", className: "text-right", renderizar: (p) => p.saldoDevedor === null ? "—" : formatarMoeda(p.saldoDevedor) },
   ];
 
   return (
@@ -79,7 +84,7 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
         {financiamento && (
           <p className="mt-1 text-sm text-graphite-500">
             {formatarMoeda(financiamento.valorTotal)} · {financiamento.numeroParcelas}x · {financiamento.taxaJurosMensal}% a.m. ·
-            sistema contratado: {financiamento.sistemaAmortizacao}
+            {financiamento.valorParcelaContratada ? "Parcela do contrato: " + formatarMoeda(financiamento.valorParcelaContratada) : "Sistema simulado: " + financiamento.sistemaAmortizacao}
           </p>
         )}
       </div>
@@ -101,12 +106,31 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
 
       {estado === "sucesso" && amortizacao && financiamento && (
         <>
+          {amortizacao.contratual && financiamento.dadosContrato && <section className="rounded-xl border border-graphite-200 bg-surface p-5">
+            <h2 className="font-semibold">Condições reais do financiamento</h2>
+            <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-3">
+              <div><dt>Instituição</dt><dd className="font-semibold">{financiamento.dadosContrato.credor}</dd></div>
+              <div><dt>Contratação</dt><dd className="font-semibold">{formatarData(financiamento.dataContratacao)}</dd></div>
+              <div><dt>Entrada já informada</dt><dd className="font-semibold">{formatarMoeda(financiamento.dadosContrato.entrada)}</dd></div>
+              <div><dt>Valor financiado com impostos</dt><dd className="font-semibold">{formatarMoeda(financiamento.valorTotal)}</dd></div>
+              <div><dt>CET mensal / anual</dt><dd className="font-semibold">{financiamento.dadosContrato.cetMensal}% / {financiamento.dadosContrato.cetAnual}%</dd></div>
+              <div><dt>Soma nominal das parcelas restantes</dt><dd className="font-semibold">{formatarMoeda(amortizacao.totalRestanteNominal ?? 0)}</dd></div>
+            </dl>
+            <p className="mt-4 text-xs text-graphite-500">{financiamento.dadosContrato.observacaoVencimentos} Valores nominais sem multa, encargos de atraso ou desconto por antecipação. A soma das parcelas não é o saldo para quitação; consulte o banco para esse valor. Entrada e histórico importados não geram débitos retroativos.</p>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-navy-600">Ver composição e referências do contrato</summary><div className="mt-2 space-y-1 text-xs text-graphite-500">
+              <p>Operação: {financiamento.dadosContrato.operacao} · Contrato no carnê: {financiamento.dadosContrato.contratoCarne}</p>
+              <p>Veículo: {formatarMoeda(financiamento.dadosContrato.valorVeiculo)} · Crédito liberado: {formatarMoeda(financiamento.dadosContrato.valorLiberado)}</p>
+              <p>Seguro: {formatarMoeda(financiamento.dadosContrato.seguro)} · Registro: {formatarMoeda(financiamento.dadosContrato.registro)} · Avaliação: {formatarMoeda(financiamento.dadosContrato.avaliacao)} · IOF: {formatarMoeda(financiamento.dadosContrato.iof)}</p>
+              <p>Juros: {financiamento.dadosContrato.taxaDiaria}% a.d. / {financiamento.taxaJurosMensal}% a.m. / {financiamento.dadosContrato.taxaAnual}% a.a.</p>
+              <p>Calendário original: {formatarData(financiamento.dadosContrato.primeiroVencimentoOriginal)} a {formatarData(financiamento.dadosContrato.ultimoVencimentoOriginal)}. Fonte: {financiamento.dadosContrato.fonte}.</p>
+            </div></details>
+          </section>}
           <PagamentosFinanciamento id={financiamentoId} parcelas={amortizacao.parcelas} quitado={financiamento.status === "QUITADO"} contratacao={financiamento.dataContratacao} onAtualizar={() => setRefresh(r => r + 1)} />
-          <div>
+          {amortizacao.comparador && <div>
             <h2 className="mb-3 text-sm font-semibold text-graphite-700">Comparador de cenários</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {(["price", "sac"] as const).map((sistema) => {
-                const resumo = amortizacao.comparador[sistema];
+                const resumo = amortizacao.comparador![sistema];
                 const contratado = financiamento.sistemaAmortizacao === sistema.toUpperCase();
                 return (
                   <div
@@ -145,10 +169,10 @@ export function FinanciamentoDetalhe({ financiamentoId }: { financiamentoId: str
                 );
               })}
             </div>
-          </div>
+          </div>}
 
           <div>
-            <h2 className="mb-3 text-sm font-semibold text-graphite-700">Tabela de amortização prevista</h2>
+            <h2 className="mb-3 text-sm font-semibold text-graphite-700">{amortizacao.contratual ? "Parcelas do contrato e carnê" : "Tabela de amortização prevista"}</h2>
             <DataTable
               colunas={colunas}
               linhas={linhasPagina}

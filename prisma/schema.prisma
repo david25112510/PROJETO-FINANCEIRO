@@ -451,6 +451,10 @@ model Financiamento {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
+  parcelasPagasAntes Int @default(0)
+  valorParcelaContratada Decimal? @db.Decimal(12, 2)
+  dadosContrato Json?
+  parcelasContrato ParcelaContratoFinanciamento[]
   pagamentos PagamentoFinanciamento[]
 
   @@index([userId])
@@ -605,4 +609,15 @@ model PagamentoFinanciamento {
  createdAt DateTime @default(now())
  @@unique([financiamentoId, numero])
  @@map("pagamentos_financiamentos")
+}
+
+model ParcelaContratoFinanciamento {
+ id String @id @default(cuid())
+ financiamentoId String
+ financiamento Financiamento @relation(fields: [financiamentoId], references: [id], onDelete: Cascade)
+ numero Int
+ valor Decimal @db.Decimal(12,2)
+ vencimento DateTime @db.Date
+ @@unique([financiamentoId, numero])
+ @@map("parcelas_contrato_financiamento")
 }

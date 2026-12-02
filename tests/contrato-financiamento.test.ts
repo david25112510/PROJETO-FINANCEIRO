@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { it } from "node:test";
+
+it("contrato real: histórico não duplica pagamentos nem altera caixa; carnê prevalece sobre simulação", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  assert.ok(["localhost", "127.0.0.1"].includes(url.hostname) && url.pathname === "/financeops_test");
+  process.env.DATABASE_URL = url.toString();
+  const { prisma } = await import("@/lib/prisma");
+  const { importarContratoFinanciamento } = await import("@/services/financiamentos/contratoFinanciamentoService");
+  const { financiamentoService: financiamentos } = await import("@/services/financiamentos/financiamentoService");
+  const { pagamentoFinanciamentoService: pagamentos } = await import("@/services/financiamentos/pagamentoFinanciamentoService");
+  const { calcularSaldoAtual, dataHojeBrasil } = await import("@/services/financeiro/saldoService");
+  const user = await prisma.user.create({ data: { name: "Contrato teste", email: randomUUID() + "@example.test", passwordHash: "test-only" } });
+  try {
+    const f = await financiamentos.criar(user.id, { descricao: "Contrato teste", valorTotal: 1000, numeroParcelas: 12, taxaJurosMensal: 1, sistemaAmortizacao: "PRICE", dataContratacao: new Date("2020-01-01") });
+    const hoje = dataHojeBrasil().toISOString().slice(0, 10);
+    await pagamentos.pagar(f.id, user.id, { numero: 1, valor: 90, data: hoje, formaPagamento: "PIX" });
+    const anterior = await prisma.financiamento.findUniqueOrThrow({ where: { id: f.id } });
+    const dadosContrato = { credor: "Banco teste", operacao: "op-teste", contratoCarne: "carne-teste", valorVeiculo: 1200, entrada: 200, valorLiberado: 1000, seguro: 10, registro: 10, avaliacao: 10, iof: 10, taxaAnual: 12, taxaDiaria: 0.03, cetMensal: 1.1, cetAnual: 14, primeiroVencimentoOriginal: "2020-02-01", ultimoVencimentoOriginal: "2021-01-01", fonte: "Documentos fictícios de teste", observacaoVencimentos: "Carnê prevalece." };
+    const input = { descricao: "Contrato conferido", valorTotal: 1000, taxaJurosMensal: 1, numeroParcelas: 12, dataContratacao: "2020-01-01", parcelasPagasAntes: 4, valorParcelaContratada: 100, dadosContrato, parcelas: Array.from({ length: 8 }, (_, i) => ({ numero: i + 5, valor: 100, vencimento: `2027-${String(i + 1).padStart(2, "0")}-16` })) };
+    await assert.rejects(importarContratoFinanciamento(f.id, "outra-conta", anterior.updatedAt.toISOString(), input), /não encontrado/);
+    await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), { ...input, parcelas: input.parcelas.slice(1) }), /incompleto/);
+    await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), { ...input, parcelas: [...input.parcelas, input.parcelas[0]] }), /duplicadas/);
+    await importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), input);
+    assert.equal(await calcularSaldoAtual(user.id), -90);
+    assert.equal(await prisma.despesa.count({ where: { userId: user.id } }), 1);
+    const painel = await pagamentos.listar(f.id, user.id);
+    assert.equal(painel.pagos, 4);
+    assert.equal(painel.restantes, 8);
+    assert.equal(painel.totalPago, 90);
+    const tabela = await financiamentos.amortizacao(f.id, user.id);
+    assert.equal(tabela.contratual, true);
+    assert.equal(tabela.totalRestanteNominal, 800);
+    assert.equal(tabela.comparador, null);
+    assert.equal(tabela.parcelas[4].valorParcela, 100);
+    assert.equal(tabela.parcelas[4].juros, null);
+    await assert.rejects(pagamentos.pagar(f.id, user.id, { numero: 2, valor: 100, data: hoje, formaPagamento: "PIX" }), /histórico importado/);
+    await assert.rejects(importarContratoFinanciamento(f.id, user.id, anterior.updatedAt.toISOString(), input), /mudou/);
+    await pagamentos.pagar(f.id, user.id, { numero: 5, valor: 98, data: hoje, formaPagamento: "PIX" });
+    assert.equal((await pagamentos.listar(f.id, user.id)).pagos, 5);
+    assert.equal((await pagamentos.listar(f.id, user.id)).pagamentos.find(p => p.numero === 5)?.valorPrevisto, 100);
+    assert.equal(await calcularSaldoAtual(user.id), -188);
+    await pagamentos.estornar(f.id, user.id, 5);
+    assert.equal((await pagamentos.listar(f.id, user.id)).pagos, 4);
+    assert.equal(await calcularSaldoAtual(user.id), -90);
+    await pagamentos.estornar(f.id, user.id, 1);
+    assert.equal((await pagamentos.listar(f.id, user.id)).pagos, 4);
+    assert.equal(await calcularSaldoAtual(user.id), 0);
+    for (let numero = 5; numero <= 12; numero++) await pagamentos.pagar(f.id, user.id, { numero, valor: 100, data: hoje, formaPagamento: "PIX" });
+    assert.equal((await financiamentos.buscarPorId(f.id, user.id)).status, "QUITADO");
+    assert.equal((await pagamentos.listar(f.id, user.id)).pagos, 12);
+    assert.equal(await calcularSaldoAtual(user.id), -800);
+  } finally {
+    await prisma.pagamentoFinanciamento.deleteMany({ where: { financiamento: { userId: user.id } } });
+    await prisma.auditLog.deleteMany({ where: { userId: user.id } });
+    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.$disconnect();
+  }
+});
