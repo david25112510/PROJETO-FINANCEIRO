@@ -1,6 +1,3 @@
-import { receitaRepository } from "@/repositories/receitaRepository";
-import { despesaRepository } from "@/repositories/despesaRepository";
-import { compraRepository } from "@/repositories/compraRepository";
 import { cache } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { calcularEvolucaoFinanceira, type MesFinanceiro } from "./saudeFinanceira";
@@ -24,18 +21,6 @@ export type IndicadoresDashboard = {
   };
 };
 
-function inicioDoMes(data: Date): Date {
-  return new Date(data.getFullYear(), data.getMonth(), 1);
-}
-
-function fimDoMes(data: Date): Date {
-  return new Date(data.getFullYear(), data.getMonth() + 1, 0, 23, 59, 59, 999);
-}
-
-function mesAnterior(data: Date): Date {
-  return new Date(data.getFullYear(), data.getMonth() - 1, 1);
-}
-
 function calcularVariacaoPercentual(atual: number, anterior: number): number | null {
   if (anterior === 0) return null;
   return ((atual - anterior) / Math.abs(anterior)) * 100;
@@ -43,45 +28,35 @@ function calcularVariacaoPercentual(atual: number, anterior: number): number | n
 
 export const dashboardService = {
   async getIndicadores(userId: string): Promise<IndicadoresDashboard> {
-    const cacheKey = `dashboard:${userId}:resumo`;
+    const hoje = dataHojeBrasil();
+    const cacheKey = `dashboard:${userId}:${hoje.toISOString().slice(0, 10)}`;
     const emCache = cache.get<IndicadoresDashboard>(cacheKey);
-    const fixas = await despesaFixaService.listar(userId, dataHojeBrasil().toISOString().slice(0, 7));
-    if (emCache) return { ...emCache, saldoAtual: fixas.saldoAtual, despesasFixas: fixas.resumo };
-
-    const hoje = new Date();
-    const inicioAtual = inicioDoMes(hoje);
-    const fimAtual = fimDoMes(hoje);
-    const inicioAnterior = inicioDoMes(mesAnterior(hoje));
-    const fimAnterior = fimDoMes(mesAnterior(hoje));
+    const fixasPromise = despesaFixaService.listar(userId, hoje.toISOString().slice(0, 7));
+    if (emCache) {
+      const fixas = await fixasPromise;
+      return { ...emCache, saldoAtual: fixas.saldoAtual, despesasFixas: fixas.resumo };
+    }
 
     const [
-      receitasMes,
-      despesasDiretasMes,
-      comprasMes,
-      receitasMesAnterior,
-      despesasDiretasMesAnterior,
-      comprasMesAnterior,
+      fixas,
       historicoReceitas,
       historicoDespesas,
       historicoCompras,
       dividas,
     ] = await Promise.all([
-      receitaRepository.somaPorPeriodo(userId, inicioAtual, fimAtual),
-      despesaRepository.somaPorPeriodo(userId, inicioAtual, fimAtual),
-      compraRepository.somaPorPeriodo(userId, inicioAtual, fimAtual),
-      receitaRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
-      despesaRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
-      compraRepository.somaPorPeriodo(userId, inicioAnterior, fimAnterior),
+      fixasPromise,
       prisma.receita.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
       prisma.despesa.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
       prisma.compra.findMany({ where: { userId, data: { gte: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5, 1)), lt: new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, 1)) } }, select: { data: true, valor: true } }),
       prisma.divida.findMany({ where: { userId }, select: { valorOriginal: true, valorAtual: true } }),
     ]);
 
-    const despesasMes = despesasDiretasMes + comprasMes;
-    const despesasMesAnterior = despesasDiretasMesAnterior + comprasMesAnterior;
-    const saldoMes = receitasMes - despesasMes;
-    const saldoMesAnterior = receitasMesAnterior - despesasMesAnterior;
+    // The history already contains both months; avoid six duplicate aggregate queries.
+    const meses = calcularEvolucaoFinanceira(hoje,
+      historicoReceitas.map(r => ({ data: r.data, valor: Number(r.valor) })),
+      [...historicoDespesas, ...historicoCompras].map(r => ({ data: r.data, valor: Number(r.valor) })));
+    const { receitas: receitasMes, despesas: despesasMes, saldo: saldoMes } = meses[5];
+    const saldoMesAnterior = meses[4].saldo;
 
     const indicadores: IndicadoresDashboard = {
       despesasFixas: fixas.resumo,
@@ -92,7 +67,7 @@ export const dashboardService = {
       variacaoSaldoPercentual: calcularVariacaoPercentual(saldoMes, saldoMesAnterior),
       atualizadoEm: new Date().toISOString(),
       saudeFinanceira: {
-        meses: calcularEvolucaoFinanceira(hoje, historicoReceitas.map(r => ({ data: r.data, valor: Number(r.valor) })), [...historicoDespesas, ...historicoCompras].map(r => ({ data: r.data, valor: Number(r.valor) }))),
+        meses,
         dividas: (() => {
           const original = dividas.reduce((total, d) => total + Math.round(Number(d.valorOriginal) * 100), 0) / 100;
           const atual = dividas.reduce((total, d) => total + Math.round(Number(d.valorAtual) * 100), 0) / 100;

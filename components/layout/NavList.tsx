@@ -1,8 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS } from "@/components/layout/navigation";
+
+function NavigationPending() {
+  const { pending } = useLinkStatus();
+  return <span role="status" className={`ml-auto h-4 w-4 shrink-0 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin ${pending ? "opacity-100" : "opacity-0"}`}><span className="sr-only">{pending ? "Carregando página" : ""}</span></span>;
+}
 
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -10,7 +15,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-1 px-3">
       {NAV_ITEMS.map((item) => {
-        const isActive = pathname === item.href;
+        const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
         const Icon = item.icon;
 
         if (!item.disponivel) {
@@ -45,6 +50,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon className="h-5 w-5 shrink-0" />
             {item.label}
+            <NavigationPending />
           </Link>
         );
       })}

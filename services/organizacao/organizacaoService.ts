@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/errors";
-import { dataHojeBrasil, calcularSaldoAtual } from "@/services/financeiro/saldoService";
+import { dataHojeBrasil } from "@/services/financeiro/saldoService";
 import { despesaFixaService, competenciaSchema } from "@/services/despesasFixas/despesaFixaService";
 import { GRUPOS, NOMES, limites503020, sugerirGrupo, type Grupo } from "./orcamento";
 
@@ -25,15 +25,13 @@ export const organizacaoService = {
     const fim = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 1));
     const hoje = dataHojeBrasil();
     const periodo = { gte: inicio, lt: fim };
-    const [receitas, despesas, compras, fixas, cadastrosFixas, financiamentos, categorias, saldoAtual] = await Promise.all([
+    const [receitas, despesas, compras, fixas, financiamentos, categorias] = await Promise.all([
       prisma.receita.findMany({ where: { userId, data: periodo }, select: { valor: true, data: true } }),
       prisma.despesa.findMany({ where: { userId, data: periodo }, include: { categoria: true, pagamentoFinanciamento: { include: { financiamento: true } }, pagamentoFixo: { include: { despesaFixa: true } } } }),
       prisma.compra.findMany({ where: { userId, data: periodo }, include: { categoria: true } }),
       despesaFixaService.listar(userId, mes),
-      prisma.despesaFixa.findMany({ where: { userId }, include: { categoria: true } }),
       prisma.financiamento.findMany({ where: { userId, status: "ATIVO" }, include: { parcelasContrato: { where: { vencimento: periodo } }, pagamentos: { select: { numero: true } } } }),
       prisma.categoria.findMany({ where: { userId, tipo: "DESPESA" }, orderBy: { nome: "asc" } }),
-      calcularSaldoAtual(userId),
     ]);
     const renda = receitas.filter(r => r.data <= hoje).reduce((s, r) => s + centavos(r.valor), 0);
     const receitasFuturas = receitas.filter(r => r.data > hoje).reduce((s, r) => s + centavos(r.valor), 0);
@@ -44,8 +42,7 @@ export const organizacaoService = {
     });
     for (const c of compras) itens.push({ id: c.id, tipo: "COMPRA", descricao: c.descricao + (c.totalParcelas ? ` (${c.parcelaAtual}/${c.totalParcelas})` : ""), categoria: c.categoria?.nome ?? "Sem categoria", valor: Number(c.valor), data: c.data.toISOString().slice(0, 10), previsto: c.data > hoje, ...classificar(c.grupoOrcamento, c.categoria) });
     for (const f of fixas.itens.filter(f => ["PENDENTE", "ATRASADA"].includes(f.status))) {
-      const cadastro = cadastrosFixas.find(c => c.id === f.id)!;
-      itens.push({ id: f.id, tipo: "FIXA", descricao: f.descricao, categoria: cadastro.categoria?.nome ?? "Sem categoria", valor: f.valorPrevisto, data: f.vencimento, previsto: true, ...classificar(cadastro.grupoOrcamento, cadastro.categoria) });
+      itens.push({ id: f.id, tipo: "FIXA", descricao: f.descricao, categoria: f.categoria?.nome ?? "Sem categoria", valor: f.valorPrevisto, data: f.vencimento, previsto: true, ...classificar(f.grupoOrcamento, f.categoria) });
     }
     for (const f of financiamentos) for (const p of f.parcelasContrato) {
       if (p.numero <= f.parcelasPagasAntes || f.pagamentos.some(pg => pg.numero === p.numero)) continue;
@@ -58,7 +55,7 @@ export const organizacaoService = {
       const previsto = lista.filter(i => i.previsto).reduce((s, i) => s + centavos(i.valor), 0);
       return { grupo, nome: NOMES[grupo], percentual: [50, 30, 20][i], limite: limites[grupo] / 100, realizado: realizado / 100, previsto: previsto / 100, comprometido: (realizado + previsto) / 100, restante: (limites[grupo] - realizado - previsto) / 100, percentualRenda: renda ? (realizado + previsto) / renda * 100 : null };
     });
-    return { mes, renda: renda / 100, receitasFuturas: receitasFuturas / 100, saldoAtual, grupos,
+    return { mes, renda: renda / 100, receitasFuturas: receitasFuturas / 100, saldoAtual: fixas.saldoAtual, grupos,
       semClassificacao: itens.filter(i => i.grupo === "SEM_GRUPO").reduce((s, i) => s + centavos(i.valor), 0) / 100,
       totalComprometido: itens.reduce((s, i) => s + centavos(i.valor), 0) / 100,
       sugestoesPendentes: itens.filter(i => i.origem === "Sugerido pela categoria").length,

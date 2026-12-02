@@ -65,16 +65,16 @@ export const despesaFixaService = {
   async listar(userId: string, mes: string) {
     const competencia = competenciaSchema.parse(mes);
     const hoje = dataHojeBrasil();
-    const fixas = await prisma.despesaFixa.findMany({
+    const [fixas, saldoAtual] = await Promise.all([prisma.despesaFixa.findMany({
       where: { userId }, include: { categoria: true, lembretes: { where: { competencia } }, pagamentos: { where: { competencia }, include: { despesa: { include: { categoria: true } } } } },
       orderBy: [{ diaVencimento: "asc" }, { descricao: "asc" }],
-    });
+    }), calcularSaldoAtual(userId)]);
     const itens = fixas.map(f => {
       const p = f.pagamentos[0];
       const vencimento = p?.vencimento ?? vencimentoFixo(competencia, f.diaVencimento);
       const status = p ? "PAGA" : !f.ativo ? "PAUSADA" : f.inicioMes > competencia ? "FUTURA" : vencimento < hoje ? "ATRASADA" : "PENDENTE";
       return {
-        id: f.id, descricao: p?.despesa.descricao.replace(/^Despesa fixa — /, "") ?? f.descricao,
+        id: f.id, grupoOrcamento: f.grupoOrcamento, descricao: p?.despesa.descricao.replace(/^Despesa fixa — /, "") ?? f.descricao,
         cadastro: { descricao: f.descricao, categoriaId: f.categoriaId, valorPrevisto: Number(f.valorPrevisto), diaVencimento: f.diaVencimento, inicioMes: f.inicioMes, ativo: f.ativo, observacoes: f.observacoes ?? "", reajustePercentual: Number(f.reajustePercentual), primeiroReajusteMes: f.primeiroReajusteMes, lembreteWhatsapp: f.lembreteWhatsapp, lembreteDias: f.lembreteDias },
         lembrete: f.lembretes[0] ? { status: f.lembretes[0].status, enviadoEm: f.lembretes[0].enviadoEm?.toISOString() ?? null } : null,
         categoria: p ? p.despesa.categoria : f.categoria,
@@ -91,7 +91,7 @@ export const despesaFixaService = {
       atrasadas: consideradas.filter(i => i.status === "ATRASADA").length,
       quantidade: consideradas.length,
     };
-    return { competencia, itens, resumo, saldoAtual: await calcularSaldoAtual(userId) };
+    return { competencia, itens, resumo, saldoAtual };
   },
   async criar(userId: string, input: CadastroFixa) {
     const dados = despesaFixaSchema.parse(input);

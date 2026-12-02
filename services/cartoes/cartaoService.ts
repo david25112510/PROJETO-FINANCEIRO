@@ -46,12 +46,15 @@ function comIndicadoresLimite<T extends { limite: unknown }>(cartao: T, limiteUs
 export const cartaoService = {
   async listar(userId: string) {
     const cartoes = await cartaoRepository.findAllForUser(userId);
-    return Promise.all(
-      cartoes.map(async (cartao) => {
-        const limiteUsado = await faturaRepository.calcularSaldoDevedor(cartao.id);
-        return comIndicadoresLimite(cartao, limiteUsado);
-      }),
-    );
+    if (!cartoes.length) return [];
+    const cartaoId = { in: cartoes.map(c => c.id) };
+    const [compras, faturas] = await Promise.all([
+      prisma.compra.groupBy({ by: ["cartaoId"], where: { cartaoId }, _sum: { valor: true } }),
+      prisma.fatura.groupBy({ by: ["cartaoId"], where: { cartaoId }, _sum: { valorPago: true } }),
+    ]);
+    const gastos = new Map(compras.map(c => [c.cartaoId, Math.round(Number(c._sum.valor ?? 0) * 100)]));
+    const pagos = new Map(faturas.map(f => [f.cartaoId, Math.round(Number(f._sum.valorPago ?? 0) * 100)]));
+    return cartoes.map(c => comIndicadoresLimite(c, ((gastos.get(c.id) ?? 0) - (pagos.get(c.id) ?? 0)) / 100));
   },
 
   async buscarPorId(id: string, userId: string) {
