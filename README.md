@@ -96,6 +96,34 @@ ao pagar a fatura. O pagamento não é somado novamente às despesas do mês.
 Lançamentos antigos permanecem com forma de pagamento “Não informado”; a migração
 não converte despesas antigas em compras nem inventa datas para pagamentos antigos.
 
+## Despesas fixas mensais
+
+O menu **Despesas fixas** permite cadastrar uma previsão mensal por categoria,
+com valor, vencimento, mês inicial e observações. Vencimentos em dias que não
+existem no mês são ajustados ao último dia. Use os filtros de mês, categoria,
+situação e nome; sugestões de contas preenchem o formulário sem criar registros.
+
+O dashboard mostra **Gasto fixo previsto**, valor pago e previsão ainda pendente.
+Uma previsão não cria despesas nem reduz caixa. **Pagar despesa** cria uma única
+saída na data e categoria informadas, reduzindo o saldo e alimentando os relatórios
+e o gráfico principal. O valor pago pode diferir da estimativa. Pagamentos para
+um mês futuro podem ser antecipados, mas sua data não pode ser futura.
+O botão registra um pagamento feito fora do sistema; não faz transferência bancária.
+
+A combinação despesa/mês é única, com bloqueio transacional para impedir dois
+débitos simultâneos. Editar previsões preserva valores e vencimentos já pagos.
+Pausar remove previsões não pagas; o histórico permanece visível. **Estornar
+pagamento** reverte o lançamento e restaura o saldo, com auditoria. Pagamentos
+vinculados não podem ser alterados/excluídos pela tela genérica de despesas.
+Contas já lançadas manualmente não são conciliadas automaticamente: evite pagá-las
+novamente neste módulo. Previsões de meses anteriores ainda não pagas seguem os
+dados atuais do cadastro; os pagamentos mantêm suas informações históricas.
+
+O gráfico de saúde financeira usa linhas e áreas com escala explícita em reais,
+seleção de mês por toque/teclado e resumo dos valores exatos. Mostra lançamentos
+registrados, incluindo compras no crédito; previsões fixas não pagas são exibidas
+separadamente para não inflar as despesas realizadas.
+
 ## Instalação local
 
 1. Copie `.env.example` para `.env` e ajuste os valores.

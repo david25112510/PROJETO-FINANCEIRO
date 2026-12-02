@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: IconDashboard, disponivel: true },
   { label: "Receitas", href: "/receitas", icon: IconReceitas, disponivel: true },
   { label: "Despesas", href: "/despesas", icon: IconDespesas, disponivel: true },
+  { label: "Despesas fixas", href: "/despesas-fixas", icon: IconDespesas, disponivel: true },
   { label: "Cartões", href: "/cartoes", icon: IconCartoes, disponivel: true },
   { label: "Dívidas", href: "/dividas", icon: IconDividas, disponivel: true },
   { label: "Financiamentos", href: "/financiamentos", icon: IconFinanciamentos, disponivel: true },

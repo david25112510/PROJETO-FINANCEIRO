@@ -12,6 +12,7 @@ export type CategoriaDto = {
 
 export type LancamentoDto = {
   pagamentoFatura?: boolean;
+  despesaFixa?: boolean;
   formaPagamento?: string;
   cartaoId?: string | null;
   id: string;
