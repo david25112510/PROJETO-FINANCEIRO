@@ -256,3 +256,64 @@ Para executar esses testes localmente, use exclusivamente um PostgreSQL local
 com banco `financeops_test`, aplique as migrações nele e defina
 `TEST_DATABASE_URL` para essa conexão. Sem essa variável, o teste de integração
 é explicitamente ignorado; os testes de contrato continuam sendo executados.
+
+## Implantação das correções de segurança e crédito em despesas fixas
+
+As alterações incluem duas migrações adicionais e uma migração de dados MFA.
+Não basta publicar somente os arquivos TypeScript. Execute primeiro em homologação.
+
+1. Faça backup verificável do banco e confirme a restauração em ambiente separado.
+2. Gere `MFA_ENCRYPTION_KEY` com `openssl rand -hex 32` e guarde em cofre, separada do
+   banco e de `SESSION_SECRET`. Configure a mesma chave em todas as instâncias.
+   Não use a chave fixa de CI. Perder essa chave impede recuperar as sementes TOTP.
+3. Em janela de manutenção, com a versão antiga sem receber escritas de MFA, execute
+   `npm ci`, `npm run db:deploy` e `npm run security:migrate-mfa` usando as conexões
+   do ambiente escolhido. O comando de MFA cifra sementes legadas, transforma códigos
+   de recuperação em hashes e invalida desafios pendentes. É idempotente, não mostra
+   segredos e pode ser repetido com a MESMA chave. Código novo recusa sementes sem
+   migração; não há fallback que mantenha plaintext em uso.
+4. Execute `npm run lint`, `npm test` com `TEST_DATABASE_URL` local isolada,
+   `npm run security:audit` e `npm run build`. Publique apenas depois dos resultados.
+5. Verifique login normal, 2FA, código de recuperação, reset e troca de senha.
+   Cada OTP/código de recuperação pode ser usado somente uma vez; após configurar
+   2FA, aguarde o próximo código caso o passo de tempo já tenha sido usado.
+
+### Rate limiting e proxy
+
+Os limites de autenticação agora usam PostgreSQL, compartilhados entre instâncias.
+Buckets expirados são eliminados; índices e migrações precisam estar presentes.
+Na Vercel, `VERCEL=1` seleciona `x-vercel-forwarded-for`. Fora dela, configure
+`TRUST_PROXY_HEADERS=true` apenas atrás de proxy que substitua `x-forwarded-for`
+e impeça acesso direto ao servidor. Sem IP confiável, os limites usam um bucket
+compartilhado conservador; essa configuração não é adequada para vários usuários.
+Verifique, em homologação, dois clientes distintos, spoofing de header e resposta 429.
+Proteção de borda/DDoS e limites do provedor continuam necessários.
+
+### Compatibilidade financeira
+
+- Despesas fixas pagas no crédito exigem cartão ativo da mesma conta e viram uma
+  compra na fatura do ciclo ATUAL, conforme fechamento do cartão. A data informada
+  permanece no lançamento; não é usada para mover a compra para uma fatura antiga.
+  Não existe débito de caixa até o pagamento da fatura. Cliques repetidos não criam
+  outra compra. Estorno remove a compra e recalcula a fatura; havendo pagamentos
+  registrados na fatura, o estorno fica bloqueado para preservar o histórico.
+- Importações são atômicas. OFX usa identidade de conta/FITID; CSV usa tipo, data,
+  valor, descrição e número de ocorrência de linhas iguais. CSV sem identificador
+  bancário continua sem identidade universal entre extratos de contas distintas.
+  Lançamentos legados/manuais coincidentes e sem origem verificável causam rejeição
+  integral com mensagem de revisão, em vez de duplicação ou descarte silencioso.
+  OFX com vários statements/contas é recusado: exporte um arquivo por conta.
+  OFX sem ACCTID/FITID utiliza a mesma identificação conservadora de conteúdo do CSV.
+- A exportação Excel mantém as abas Resumo, Por Categoria e Série Mensal e os
+  valores numéricos. Texto vindo do usuário não é convertido em fórmula.
+- `effect` e `minimatch` possuem overrides para versões corrigidas. Ao atualizar
+  Prisma/exportação, repita geração, migrações, testes e auditoria antes de removê-los.
+
+### Controles que exigem operação e governança
+
+A correção do código não comprova firewall, TLS, privilégios do banco, recuperação
+de backups, monitoramento de produção, retenção de dados ou atendimento LGPD.
+Esses itens do checklist permanecem dependentes do responsável pela implantação.
+Defina responsáveis, canal de incidentes e política de privacidade com os dados reais
+do tratamento; não publique textos que prometam controles ainda não implementados.
+Conserve a chave MFA ao restaurar backups e revogue sessões após incidente confirmado.

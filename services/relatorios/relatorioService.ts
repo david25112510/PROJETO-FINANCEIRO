@@ -6,16 +6,21 @@ import { categoriaRepository } from "@/repositories/categoriaRepository";
 import type { TotalPorCategoria } from "@/repositories/types";
 import { ValidationError } from "@/lib/errors";
 
+const dataRelatorio = z.coerce.date().min(new Date("1900-01-01")).max(new Date("2099-12-31T23:59:59.999Z"));
+function intervaloValido(inicio: Date, fim: Date) {
+  const meses = (fim.getFullYear() - inicio.getFullYear()) * 12 + fim.getMonth() - inicio.getMonth() + 1;
+  return fim >= inicio && meses <= 25;
+}
 export const filtroRelatorioSchema = z
   .object({
-    dataInicio: z.coerce.date(),
-    dataFim: z.coerce.date(),
+    dataInicio: dataRelatorio,
+    dataFim: dataRelatorio,
     categoriaId: z.string().min(1).optional(),
-    compararDataInicio: z.coerce.date().optional(),
-    compararDataFim: z.coerce.date().optional(),
+    compararDataInicio: dataRelatorio.optional(),
+    compararDataFim: dataRelatorio.optional(),
   })
-  .refine((d) => d.dataFim >= d.dataInicio, {
-    message: "A data final deve ser igual ou posterior à data inicial.",
+  .refine((d) => intervaloValido(d.dataInicio, d.dataFim) && ((!d.compararDataInicio && !d.compararDataFim) || (!!d.compararDataInicio && !!d.compararDataFim && intervaloValido(d.compararDataInicio, d.compararDataFim))), {
+    message: "Informe intervalos válidos de até 25 meses, com início e fim.",
     path: ["dataFim"],
   });
 
@@ -131,6 +136,7 @@ async function calcularPorCategoria(
 }
 
 function mesesNoIntervalo(dataInicio: Date, dataFim: Date): { ano: number; mes: number }[] {
+  if (!intervaloValido(dataInicio, dataFim)) throw new ValidationError("Intervalo máximo de 25 meses.");
   const meses: { ano: number; mes: number }[] = [];
   let ano = dataInicio.getFullYear();
   let mes = dataInicio.getMonth();

@@ -31,6 +31,7 @@ jobs:
       DATABASE_URL: postgresql://financeops:financeops@localhost:5432/financeops_test
       TEST_DATABASE_URL: postgresql://financeops:financeops@localhost:5432/financeops_test
       SESSION_SECRET: ci-session-secret-with-at-least-32-characters
+      MFA_ENCRYPTION_KEY: '1111111111111111111111111111111111111111111111111111111111111111'
     steps:
       - name: Baixar código
         uses: actions/checkout@v5
@@ -46,6 +47,9 @@ jobs:
 
       - name: Analisar código
         run: npm run lint
+
+      - name: Verificar dependências vulneráveis
+        run: npm run security:audit
 
       - name: Aplicar migrações no banco de testes
         run: npm run db:deploy

@@ -4,7 +4,7 @@ import { categoriaRepository } from "@/repositories/categoriaRepository";
 import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { calcularSugestaoAporte } from "@/services/metas/sugestaoAporteService";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import type { Meta } from "@prisma/client";
+
 
 export const criarMetaSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(80),
@@ -28,7 +28,7 @@ export const atualizarMetaSchema = z.object({
 export type AtualizarMetaDto = z.infer<typeof atualizarMetaSchema>;
 
 export const aportarMetaSchema = z.object({
-  valor: z.number().positive("Valor deve ser maior que zero."),
+  valor: z.number().finite().positive("Valor deve ser maior que zero.").max(9999999999.99).multipleOf(0.01),
 });
 
 export type AportarMetaDto = z.infer<typeof aportarMetaSchema>;
@@ -48,7 +48,7 @@ async function validarCategoria(userId: string, categoriaId: string | null | und
   if (!categoria) throw new ValidationError("Categoria inválida.");
 }
 
-const TOLERANCIA_CENTAVOS = 0.01;
+
 
 export const metaService = {
   async listar(userId: string) {
@@ -94,28 +94,7 @@ export const metaService = {
   async aportar(id: string, userId: string, input: AportarMetaDto) {
     const dados = aportarMetaSchema.parse(input);
 
-    const meta = await metaRepository.findById(id, userId);
-    if (!meta) throw new NotFoundError("Meta não encontrada.");
-    if (meta.status === "CONCLUIDA") {
-      throw new ValidationError("Esta meta já foi concluída.");
-    }
-
-    const novoValorAtual = Number(meta.valorAtual) + dados.valor;
-    const concluida = novoValorAtual >= Number(meta.valorAlvo) - TOLERANCIA_CENTAVOS;
-
-    const atualizada: Meta = await metaRepository.update(id, userId, {
-      valorAtual: novoValorAtual,
-      status: concluida ? "CONCLUIDA" : "EM_ANDAMENTO",
-      dataConclusao: concluida ? new Date() : null,
-    });
-
-    await auditLogRepository.create({
-      userId,
-      action: "APORTE",
-      entity: "Meta",
-      entityId: id,
-      metadata: { valor: dados.valor, concluida },
-    });
+    const atualizada = await metaRepository.aportar(id, userId, dados.valor);
 
     return comProgresso(atualizada);
   },

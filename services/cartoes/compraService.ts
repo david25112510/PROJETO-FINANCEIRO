@@ -20,7 +20,7 @@ export const criarCompraSchema = z.object({
 }).refine(d => Math.round(d.valor * 100) >= (d.totalParcelas ?? 1), { message: "Cada parcela deve ter pelo menos um centavo.", path: ["valor"] }).refine(d => (d.parcelasPagasAntes ?? 0) <= (d.totalParcelas ?? 1), { message: "Parcelas pagas não podem superar o total.", path: ["parcelasPagasAntes"] }).refine(d => !d.parcelasPagasAntes || Boolean(d.primeiraFatura), { message: "Informe o mês da próxima fatura.", path: ["primeiraFatura"] });
 export type CriarCompraDto = z.infer<typeof criarCompraSchema>;
 
-async function gravarCompra(tx: Prisma.TransactionClient, userId: string, dados: CriarCompraDto) {
+export async function gravarCompra(tx: Prisma.TransactionClient, userId: string, dados: CriarCompraDto) {
       await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${dados.cartaoId} AND "userId" = ${userId} FOR UPDATE`;
       const cartao = await tx.cartao.findFirst({ where: { id: dados.cartaoId, userId } });
       if (!cartao) throw new NotFoundError("Cartão não encontrado.");
@@ -103,6 +103,7 @@ export const compraService = {
     const resultado = await prisma.$transaction(async tx => {
       const ref = await tx.compra.findFirst({ where: { id, userId } });
       if (!ref) throw new NotFoundError("Compra não encontrada. Atualize a página.");
+      if (await tx.pagamentoDespesaFixa.findUnique({ where: { compraId: id } })) throw new ValidationError("Use Estornar em Despesas fixas para corrigir esta compra.");
       if (dados.cartaoId !== ref.cartaoId) throw new ValidationError("Não é possível mudar o cartão desta compra.");
       await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${ref.cartaoId} FOR UPDATE`;
       const grupo = await tx.compra.findMany({ where: { userId, ...(ref.grupoParcelamentoId ? { grupoParcelamentoId: ref.grupoParcelamentoId } : { id }) }, include: { fatura: true } });
@@ -136,6 +137,7 @@ export const compraService = {
       await tx.$queryRaw`SELECT id FROM cartoes WHERE id = ${ref.cartaoId} FOR UPDATE`;
       const compra = await tx.compra.findFirst({ where: { id, userId }, include: { fatura: true } });
       if (!compra) throw new NotFoundError("Compra não encontrada.");
+      if (await tx.pagamentoDespesaFixa.findUnique({ where: { compraId: id } })) throw new ValidationError("Use Estornar em Despesas fixas para excluir esta compra.");
       if (compra.fatura.valorPago.gt(0)) throw new ValidationError("Não é possível excluir compras de uma fatura com pagamentos.");
       await tx.compra.delete({ where: { id } });
       const soma = await tx.compra.aggregate({ where: { faturaId: compra.faturaId }, _sum: { valor: true } });

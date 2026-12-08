@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { decryptMfa } from "./mfaCrypto";
 import { z } from "zod";
 import { userRepository } from "@/repositories/userRepository";
 import { sessionRepository } from "@/repositories/sessionRepository";
@@ -40,7 +41,8 @@ export const segurancaService = {
       throw new ValidationError("Nenhuma ativação de 2FA em andamento.", "TOTP_NAO_INICIADO");
     }
 
-    const valido = await totpService.verificarCodigo(user.totpSecret, dados.codigo);
+    if (user.totpAtivado) throw new ValidationError("A autenticação em duas etapas já está ativada.");
+    const valido = await totpService.verificarCodigo(decryptMfa(user.totpSecret), dados.codigo);
     if (!valido) {
       throw new UnauthorizedError("Código inválido.", "TOTP_INVALIDO");
     }
@@ -63,7 +65,7 @@ export const segurancaService = {
       throw new UnauthorizedError("Senha incorreta.", "SENHA_INCORRETA");
     }
 
-    await userRepository.desativarTotp(userId);
+    await userRepository.desativarTotp(userId, user.passwordHash);
     await auditLogRepository.create({ userId, action: "TOTP_DESATIVADO", entity: "User", entityId: userId });
   },
 

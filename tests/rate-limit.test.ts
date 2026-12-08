@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { rateLimiter } from "@/lib/rateLimit";
+import { rateLimiter, RateLimiter } from "@/lib/rateLimit";
+
+it("limita cardinalidade sem remover buckets ativos e descarta expirados", () => {
+  let now = 0;
+  const limiter = new RateLimiter(2, () => now);
+  assert.equal(limiter.tentar("a", 1, 100).permitido, true);
+  assert.equal(limiter.tentar("b", 1, 100).permitido, true);
+  assert.equal(limiter.tentar("c", 1, 100).permitido, false);
+  assert.equal(limiter.tentar("a", 1, 100).permitido, false);
+  now = 101;
+  assert.equal(limiter.tentar("c", 1, 100).permitido, true);
+  assert.equal(limiter.tamanho, 1);
+});
 
 describe("rateLimiter", () => {
   it("permite até o limite e bloqueia a partir daí, dentro da janela", () => {

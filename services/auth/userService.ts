@@ -8,6 +8,7 @@ import { toSafeUser, type SafeUser } from "@/services/auth/authService";
 export const senhaForteSchema = z
   .string()
   .min(8, "Senha deve ter ao menos 8 caracteres.")
+  .refine(s => Buffer.byteLength(s, "utf8") <= 72, "Senha deve ter no máximo 72 bytes.")
   .regex(/[a-z]/, "Senha deve conter ao menos uma letra minúscula.")
   .regex(/[A-Z]/, "Senha deve conter ao menos uma letra maiúscula.")
   .regex(/[0-9]/, "Senha deve conter ao menos um número.");
@@ -53,7 +54,7 @@ export const userService = {
     return toSafeUser(user);
   },
 
-  async trocarSenha(userId: string, input: TrocarSenhaDto): Promise<void> {
+  async trocarSenha(userId: string, input: TrocarSenhaDto, tokenHashAtual?: string): Promise<void> {
     const dados = trocarSenhaSchema.parse(input);
 
     const user = await userRepository.findById(userId);
@@ -68,8 +69,8 @@ export const userService = {
     }
 
     const novoPasswordHash = await passwordService.hash(dados.novaSenha);
-    await userRepository.atualizarSenha(userId, novoPasswordHash);
+    await userRepository.atualizarSenha(userId, novoPasswordHash, user.passwordHash, tokenHashAtual);
 
-    await auditLogRepository.create({ userId, action: "SENHA_ALTERADA", entity: "User", entityId: userId });
+
   },
 };

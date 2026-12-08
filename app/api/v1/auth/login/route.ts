@@ -4,7 +4,7 @@ import { SESSION_COOKIE_NAME } from "@/lib/constants";
 import { createApiHandler } from "@/lib/api-handler";
 import { ok, fail } from "@/lib/api-response";
 import { getRequestMeta } from "@/lib/session";
-import { rateLimiter } from "@/lib/rateLimit";
+import { distributedRateLimiter as rateLimiter } from "@/lib/distributedRateLimit";
 
 const loginSchema = z.object({
   email: z.string().trim().min(1, "Informe o e-mail."),
@@ -18,7 +18,7 @@ export const POST = createApiHandler(async (req) => {
   const meta = await getRequestMeta();
 
   const chaveIp = `login:${meta.ipAddress ?? "desconhecido"}`;
-  const limite = rateLimiter.tentar(chaveIp, LIMITE_TENTATIVAS_POR_IP, JANELA_RATE_LIMIT_MS);
+  const limite = await rateLimiter.tentar(chaveIp, LIMITE_TENTATIVAS_POR_IP, JANELA_RATE_LIMIT_MS);
   if (!limite.permitido) {
     return fail(
       "MUITAS_TENTATIVAS",

@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Theme, User } from "@prisma/client";
+import { encryptMfa, hashBackup } from "@/services/auth/mfaCrypto";
+import { ValidationError } from "@/lib/errors";
 
 export type CreateUserInput = {
   name: string;
@@ -38,8 +40,18 @@ export const userRepository = {
     });
   },
 
-  async atualizarSenha(id: string, passwordHash: string): Promise<User> {
-    return prisma.user.update({ where: { id }, data: { passwordHash } });
+  async atualizarSenha(id: string, passwordHash: string, expectedHash: string, tokenHashAtual?: string): Promise<User> {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${id} FOR UPDATE`;
+      const atual = await tx.user.findUnique({ where: { id } });
+      if (!atual || atual.passwordHash !== expectedHash) throw new ValidationError("Credenciais alteradas. Faça login novamente.");
+      const user = await tx.user.update({ where: { id }, data: { passwordHash } });
+      await tx.loginPendente.deleteMany({ where: { userId: id } });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null, ...(tokenHashAtual ? { tokenHash: { not: tokenHashAtual } } : {}) }, data: { revokedAt: new Date() } });
+      await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+      await tx.auditLog.create({ data: { userId: id, action: "SENHA_ALTERADA", entity: "User", entityId: id } });
+      return user;
+    });
   },
 
   async count(): Promise<number> {
@@ -68,27 +80,31 @@ export const userRepository = {
   },
 
   async salvarSegredoTotpPendente(id: string, totpSecret: string): Promise<User> {
-    return prisma.user.update({
-      where: { id },
-      data: { totpSecret, totpAtivado: false },
+    return prisma.$transaction(async tx => {
+      const changed = await tx.user.updateMany({ where: { id, totpAtivado: false }, data: { totpSecret: encryptMfa(totpSecret), ultimoTotpStep: null } });
+      if (changed.count !== 1) throw new ValidationError("A autenticação em duas etapas já está ativada.");
+      return tx.user.findUniqueOrThrow({ where: { id } });
     });
   },
 
   async ativarTotp(id: string, totpSecret: string, codigosBackup: string[]): Promise<User> {
-    return prisma.user.update({
-      where: { id },
-      data: { totpSecret, totpAtivado: true, codigosBackup },
+    return prisma.$transaction(async tx => {
+      const changed = await tx.user.updateMany({ where: { id, totpAtivado: false, totpSecret }, data: { totpAtivado: true, codigosBackup: codigosBackup.map(c => hashBackup(id, c)) } });
+      if (changed.count !== 1) throw new ValidationError("A configuração de 2FA mudou. Inicie novamente.");
+      await tx.loginPendente.deleteMany({ where: { userId: id } });
+      return tx.user.findUniqueOrThrow({ where: { id } });
     });
   },
 
-  async desativarTotp(id: string): Promise<User> {
-    return prisma.user.update({
-      where: { id },
-      data: { totpSecret: null, totpAtivado: false, codigosBackup: [] },
+  async desativarTotp(id: string, expectedHash: string): Promise<User> {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${id} FOR UPDATE`;
+      const atual = await tx.user.findUnique({ where: { id } });
+      if (!atual || atual.passwordHash !== expectedHash) throw new ValidationError("Credenciais alteradas. Faça login novamente.");
+      const user = await tx.user.update({ where: { id }, data: { totpSecret: null, totpAtivado: false, codigosBackup: [], ultimoTotpStep: null } });
+      await tx.loginPendente.deleteMany({ where: { userId: id } });
+      return user;
     });
   },
 
-  async atualizarCodigosBackup(id: string, codigosBackup: string[]): Promise<User> {
-    return prisma.user.update({ where: { id }, data: { codigosBackup } });
-  },
 };

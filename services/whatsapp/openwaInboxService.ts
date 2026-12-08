@@ -5,7 +5,7 @@ import type { MensagemOpenWA } from "./openwaWebhook";
 import type { ProvedorWhatsApp } from "./whatsappProviderInterface";
 import { variantesNumeroWhatsapp } from "./numeroWhatsapp";
 
-export async function processarMensagemOpenWA(mensagem: MensagemOpenWA, provedor: ProvedorWhatsApp, db = prisma) {
+export async function processarMensagemOpenWA(mensagem: MensagemOpenWA, provedor: ProvedorWhatsApp | null, db = prisma) {
   let evento;
   try {
     const resultado = await db.$transaction(async (tx) => {
@@ -22,7 +22,7 @@ export async function processarMensagemOpenWA(mensagem: MensagemOpenWA, provedor
     evento = await db.eventoOpenWA.findUnique({ where: { chave: mensagem.chave } });
     if (!evento) throw error;
   }
-  if (!evento.resposta || evento.respostaEnviadaEm) return;
+  if (!provedor || !evento.resposta || evento.respostaEnviadaEm) return;
   const vinculos = await db.telefoneWhatsapp.findMany({ where: { numero: { in: variantesNumeroWhatsapp(evento.numero) }, ativo: true } });
   if (vinculos.length !== 1 || vinculos[0].userId !== evento.userId) return;
   // A resposta fica persistida antes do HTTP externo; falhas podem ser reenviadas sem repetir o lançamento.

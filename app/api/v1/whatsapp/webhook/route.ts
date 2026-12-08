@@ -1,7 +1,10 @@
 import type { NextRequest } from "next/server";
 import { logger } from "@/lib/logger";
 import { verificarAssinaturaWebhook } from "@/services/whatsapp/webhookSecurity";
-import { whatsappService } from "@/services/whatsapp/whatsappService";
+import { createHash } from "node:crypto";
+import { processarMensagemOpenWA } from "@/services/whatsapp/openwaInboxService";
+import { normalizarNumeroWhatsapp } from "@/services/whatsapp/numeroWhatsapp";
+import { boundedBody } from "@/lib/boundedBody";
 
 /**
  * Webhook do provedor WhatsApp (formato Meta Cloud API). Endpoint público —
@@ -26,6 +29,7 @@ export async function GET(req: NextRequest) {
 }
 
 type MensagemMeta = {
+  id?: string;
   from?: string;
   type?: string;
   text?: { body?: string };
@@ -33,7 +37,9 @@ type MensagemMeta = {
 
 export async function POST(req: NextRequest) {
   if (process.env.WHATSAPP_PROVIDER === "openwa") return new Response("Use o webhook OpenWA", { status: 404 });
-  const payloadBruto = await req.text();
+  let payloadBruto: string;
+  try { payloadBruto = new TextDecoder().decode(await boundedBody(req, 256 * 1024)); }
+  catch { return new Response("Payload too large", { status: 413 }); }
 
   if (!verificarAssinaturaWebhook(payloadBruto, req.headers.get("x-hub-signature-256"))) {
     logger.warn({ route: "/api/v1/whatsapp/webhook" }, "assinatura_invalida_ou_provedor_nao_configurado");
@@ -51,12 +57,16 @@ export async function POST(req: NextRequest) {
 
     for (const mensagem of mensagens) {
       if (mensagem.type !== "text" || !mensagem.from || !mensagem.text?.body) continue;
-      await whatsappService.processarMensagemRecebida(mensagem.from, mensagem.text.body);
+      if (!mensagem.id || mensagem.id.length > 500 || mensagem.text.body.length > 4000) return new Response("Invalid message", { status: 400 });
+      const chave = createHash("sha256").update(JSON.stringify(["meta", mensagem.from, mensagem.id])).digest("hex");
+      // O adaptador Meta não possui envio configurado; persiste comando e recibo atomicamente.
+      await processarMensagemOpenWA({ chave, numero: normalizarNumeroWhatsapp(mensagem.from), texto: mensagem.text.body }, null);
     }
   } catch (error) {
     logger.error({ route: "/api/v1/whatsapp/webhook", err: error }, "erro_processando_webhook");
+    return new Response("Processing failed", { status: 500 });
   }
 
-  // A Meta espera 200 mesmo em erros de processamento, para não re-entregar o webhook indefinidamente.
+  // Falhas retornam 5xx para retry seguro; eventos já confirmados não repetem lançamentos.
   return new Response("OK", { status: 200 });
 }

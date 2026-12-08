@@ -1,5 +1,5 @@
 ﻿"use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { FormField } from "@/components/ui/FormField";
 import { Select } from "@/components/ui/Select";
@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { criarCategoria, type CategoriaDto } from "@/features/lancamentos/api";
 import { apiFixas, hojeBrasil, type ItemFixo } from "./api";
+import { listarCartoes, type CartaoDto } from "@/features/cartoes/api";
 import { formatarMoeda } from "@/lib/format";
 
 export function CadastroFixaModal({ item, sugestao, categorias, onCategoria, onClose, onSalvo }: {
@@ -81,24 +82,37 @@ export function PagarFixaModal({ item, mes, saldo, onClose, onSalvo }: { item: I
   const [valor, setValor] = useState(String(item.valorPrevisto));
   const [data, setData] = useState(hojeBrasil());
   const [forma, setForma] = useState("PIX");
+  const [cartoes, setCartoes] = useState<CartaoDto[]>([]);
+  const [cartaoId, setCartaoId] = useState("");
+  const [carregandoCartoes, setCarregandoCartoes] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  useEffect(() => {
+    let ativo = true;
+    listarCartoes().then(r => {
+      if (!ativo) return;
+      if (!r.sucesso || !r.dados) throw new Error(r.erro?.mensagem ?? "Não foi possível carregar cartões.");
+      setCartoes(r.dados.filter(c => c.ativo));
+    }).catch(e => { if (ativo) setErro(e.message); }).finally(() => { if (ativo) setCarregandoCartoes(false); });
+    return () => { ativo = false; };
+  }, []);
   async function pagar(e: FormEvent) {
     e.preventDefault(); setErro(""); setSalvando(true);
-    try { await apiFixas("/" + item.id + "/pagar", "POST", { competencia: mes, valor: Number(valor.replace(",", ".")), data, formaPagamento: forma }); onSalvo(); onClose(); }
+    try { await apiFixas("/" + item.id + "/pagar", "POST", { competencia: mes, valor: Number(valor.replace(",", ".")), data, formaPagamento: forma, ...(forma === "CREDITO" ? { cartaoId } : {}) }); onSalvo(); onClose(); }
     catch (e) { setErro(e instanceof Error ? e.message : "Falha de conexão."); }
     finally { setSalvando(false); }
   }
-  const depois = saldo - (Number(valor.replace(",", ".")) || 0);
+  const depois = forma === "CREDITO" ? saldo : saldo - (Number(valor.replace(",", ".")) || 0);
   return <Modal open title="Pagar despesa fixa" onClose={salvando ? () => {} : onClose}
-    footer={<><Button variant="secondary" disabled={salvando} onClick={onClose}>Cancelar</Button><Button form="pagar-fixa" type="submit" loading={salvando}>Registrar pagamento</Button></>}>
+    footer={<><Button variant="secondary" disabled={salvando} onClick={onClose}>Cancelar</Button><Button form="pagar-fixa" type="submit" loading={salvando} disabled={forma === "CREDITO" && (carregandoCartoes || !cartaoId)}>Registrar pagamento</Button></>}>
     <form id="pagar-fixa" onSubmit={pagar} className="flex flex-col gap-4">
       {erro && <p role="alert" className="text-sm text-danger-600">{erro}</p>}
       <p className="font-semibold">{item.descricao} · {mes.split("-").reverse().join("/")}</p>
-      <p className="text-sm text-graphite-500">Previsto: {formatarMoeda(item.valorPrevisto)}. Informe o valor realmente pago. Este registro desconta do saldo, mas não efetua transferência bancária.</p>
+      <p className="text-sm text-graphite-500">Previsto: {formatarMoeda(item.valorPrevisto)}. Informe o valor realmente pago. {forma === "CREDITO" ? "O valor será lançado na fatura atual do cartão escolhido. O saldo em conta só será reduzido ao pagar a fatura." : "Este registro desconta do saldo, mas não efetua transferência bancária."}</p>
       <FormField label="Valor pago (R$)" type="number" min="0.01" step="0.01" required value={valor} onChange={e => setValor(e.target.value)} disabled={salvando} />
       <FormField label="Data do pagamento" type="date" max={hojeBrasil()} required value={data} onChange={e => setData(e.target.value)} disabled={salvando} />
-      <Select label="Forma de pagamento" value={forma} onChange={e => setForma(e.target.value)} disabled={salvando}><option value="PIX">Pix</option><option value="DEBITO">Débito</option><option value="DINHEIRO">Dinheiro</option></Select>
+      <Select label="Forma de pagamento" value={forma} onChange={e => setForma(e.target.value)} disabled={salvando}><option value="PIX">Pix</option><option value="DEBITO">Débito</option><option value="DINHEIRO">Dinheiro</option><option value="CREDITO">Crédito</option></Select>
+      {forma === "CREDITO" && <><Select label="Cartão de crédito" value={cartaoId} onChange={e => setCartaoId(e.target.value)} disabled={salvando || carregandoCartoes} required><option value="">{carregandoCartoes ? "Carregando cartões…" : "Selecione o cartão"}</option>{cartoes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</Select><p className="text-sm text-graphite-500">A fatura é determinada pelo ciclo atual de fechamento do cartão, mesmo para um pagamento registrado com data anterior.</p>{!carregandoCartoes && !cartoes.length && <p role="alert" className="text-sm text-danger-600">Cadastre ou ative um cartão na página Cartões para usar crédito.</p>}</>}
       <div className="rounded-xl bg-graphite-50 p-4 text-sm">Saldo atual: {formatarMoeda(saldo)}<br /><strong>Após o pagamento: {formatarMoeda(depois)}</strong>{depois < 0 && <p className="mt-2 text-danger-600">O saldo ficará negativo. Confira suas receitas cadastradas.</p>}</div>
     </form>
   </Modal>;

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Meta, StatusMeta } from "@prisma/client";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 
 export type CreateMetaInput = {
   userId: string;
@@ -17,6 +18,20 @@ export type UpdateMetaInput = Partial<Omit<CreateMetaInput, "userId">> & {
 };
 
 export const metaRepository = {
+  async aportar(id: string, userId: string, valor: number) {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM metas WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      const meta = await tx.meta.findFirst({ where: { id, userId } });
+      if (!meta) throw new NotFoundError("Meta não encontrada.");
+      if (meta.status === "CONCLUIDA") throw new ValidationError("Esta meta já foi concluída.");
+      const novo = meta.valorAtual.add(valor);
+      if (novo.gt("9999999999.99")) throw new ValidationError("Valor acumulado ultrapassa o limite.");
+      const concluida = novo.gte(meta.valorAlvo);
+      const atualizada = await tx.meta.update({ where: { id }, data: { valorAtual: novo, status: concluida ? "CONCLUIDA" : "EM_ANDAMENTO", dataConclusao: concluida ? new Date() : null } });
+      await tx.auditLog.create({ data: { userId, action: "APORTE", entity: "Meta", entityId: id, metadata: { valor, concluida } } });
+      return atualizada;
+    });
+  },
   async findAllForUser(userId: string): Promise<Meta[]> {
     return prisma.meta.findMany({
       where: { userId },

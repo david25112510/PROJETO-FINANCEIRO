@@ -4,7 +4,7 @@ import { SESSION_COOKIE_NAME } from "@/lib/constants";
 import { createApiHandler } from "@/lib/api-handler";
 import { ok, fail } from "@/lib/api-response";
 import { getRequestMeta } from "@/lib/session";
-import { rateLimiter } from "@/lib/rateLimit";
+import { distributedRateLimiter as rateLimiter } from "@/lib/distributedRateLimit";
 
 const LIMITE_CADASTROS_POR_IP = 5;
 const JANELA_RATE_LIMIT_MS = 15 * 60 * 1000;
@@ -12,7 +12,7 @@ const JANELA_RATE_LIMIT_MS = 15 * 60 * 1000;
 export const POST = createApiHandler(async (req) => {
   const meta = await getRequestMeta();
   const chaveIp = `cadastro:${meta.ipAddress ?? "desconhecido"}`;
-  const limite = rateLimiter.tentar(chaveIp, LIMITE_CADASTROS_POR_IP, JANELA_RATE_LIMIT_MS);
+  const limite = await rateLimiter.tentar(chaveIp, LIMITE_CADASTROS_POR_IP, JANELA_RATE_LIMIT_MS);
   if (!limite.permitido) {
     return fail("MUITAS_TENTATIVAS", "Muitas tentativas de cadastro. Tente novamente mais tarde.", 429);
   }

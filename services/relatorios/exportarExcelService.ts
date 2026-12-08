@@ -1,68 +1,37 @@
-import ExcelJS from "exceljs";
-import type { RelatorioResultado } from "@/services/relatorios/relatorioService";
+import writeExcelFile, { type SheetData } from "write-excel-file/node";
+import type { RelatorioResultado } from "./relatorioService";
 import { formatarData } from "@/lib/format";
 
-export async function gerarExcelRelatorio(relatorio: RelatorioResultado): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "FinanceOps";
-  workbook.created = new Date();
-
-  const resumoSheet = workbook.addWorksheet("Resumo");
-  resumoSheet.columns = [
-    { header: "Indicador", key: "indicador", width: 32 },
-    { header: "Valor", key: "valor", width: 20 },
+type Value = string | number | null;
+function sheetData(rows: Value[][]): SheetData {
+  return rows.map((row, index) => row.map(value => {
+    const style = index === 0 ? { fontWeight: "bold" as const } : {};
+    if (value === null) return null;
+    return typeof value === "number" ? { type: Number, value, ...style } : { type: String, value, ...style };
+  }));
+}
+export async function gerarExcelRelatorio(r: RelatorioResultado): Promise<Buffer> {
+  const resumo: Value[][] = [
+    ["Indicador", "Valor"],
+    ["Período", `${formatarData(r.periodo.dataInicio)} a ${formatarData(r.periodo.dataFim)}`],
+    ["Total de receitas", r.periodo.totalReceitas], ["Total de despesas", r.periodo.totalDespesas], ["Saldo", r.periodo.saldo],
   ];
-  resumoSheet.addRow({
-    indicador: "Período",
-    valor: `${formatarData(relatorio.periodo.dataInicio)} a ${formatarData(relatorio.periodo.dataFim)}`,
-  });
-  resumoSheet.addRow({ indicador: "Total de receitas", valor: relatorio.periodo.totalReceitas });
-  resumoSheet.addRow({ indicador: "Total de despesas", valor: relatorio.periodo.totalDespesas });
-  resumoSheet.addRow({ indicador: "Saldo", valor: relatorio.periodo.saldo });
-
-  if (relatorio.comparacao) {
-    resumoSheet.addRow({});
-    resumoSheet.addRow({
-      indicador: "Período de comparação",
-      valor: `${formatarData(relatorio.comparacao.dataInicio)} a ${formatarData(relatorio.comparacao.dataFim)}`,
-    });
-    resumoSheet.addRow({ indicador: "Receitas (período de comparação)", valor: relatorio.comparacao.totalReceitas });
-    resumoSheet.addRow({ indicador: "Despesas (período de comparação)", valor: relatorio.comparacao.totalDespesas });
-    resumoSheet.addRow({ indicador: "Saldo (período de comparação)", valor: relatorio.comparacao.saldo });
-    resumoSheet.addRow({ indicador: "Variação de receitas (%)", valor: relatorio.comparacao.variacaoReceitas });
-    resumoSheet.addRow({ indicador: "Variação de despesas (%)", valor: relatorio.comparacao.variacaoDespesas });
-    resumoSheet.addRow({ indicador: "Variação de saldo (%)", valor: relatorio.comparacao.variacaoSaldo });
+  if (r.comparacao) {
+    const c = r.comparacao;
+    resumo.push([], ["Período de comparação", `${formatarData(c.dataInicio)} a ${formatarData(c.dataFim)}`],
+      ["Receitas (período de comparação)", c.totalReceitas], ["Despesas (período de comparação)", c.totalDespesas],
+      ["Saldo (período de comparação)", c.saldo], ["Variação de receitas (%)", c.variacaoReceitas],
+      ["Variação de despesas (%)", c.variacaoDespesas], ["Variação de saldo (%)", c.variacaoSaldo]);
   }
-
-  const categoriasSheet = workbook.addWorksheet("Por Categoria");
-  categoriasSheet.columns = [
-    { header: "Tipo", key: "tipo", width: 12 },
-    { header: "Categoria", key: "categoria", width: 28 },
-    { header: "Total", key: "total", width: 16 },
-  ];
-  for (const item of relatorio.receitasPorCategoria) {
-    categoriasSheet.addRow({ tipo: "Receita", categoria: item.nome, total: item.total });
-  }
-  for (const item of relatorio.despesasPorCategoria) {
-    categoriasSheet.addRow({ tipo: "Despesa", categoria: item.nome, total: item.total });
-  }
-
-  const serieSheet = workbook.addWorksheet("Série Mensal");
-  serieSheet.columns = [
-    { header: "Mês", key: "mes", width: 8 },
-    { header: "Ano", key: "ano", width: 8 },
-    { header: "Receitas", key: "receitas", width: 16 },
-    { header: "Despesas", key: "despesas", width: 16 },
-    { header: "Saldo", key: "saldo", width: 16 },
-  ];
-  for (const ponto of relatorio.serieMensal) {
-    serieSheet.addRow(ponto);
-  }
-
-  for (const sheet of [resumoSheet, categoriasSheet, serieSheet]) {
-    sheet.getRow(1).font = { bold: true };
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  const categorias: Value[][] = [["Tipo", "Categoria", "Total"],
+    ...r.receitasPorCategoria.map(c => ["Receita", c.nome, c.total]),
+    ...r.despesasPorCategoria.map(c => ["Despesa", c.nome, c.total])];
+  const serie: Value[][] = [["Mês", "Ano", "Receitas", "Despesas", "Saldo"],
+    ...r.serieMensal.map(p => [p.mes, p.ano, p.receitas, p.despesas, p.saldo])];
+  // Texto sempre tipado como String: nomes iniciados por '=' não viram fórmulas.
+  return writeExcelFile([
+    { sheet: "Resumo", data: sheetData(resumo), columns: [{ width: 32 }, { width: 20 }] },
+    { sheet: "Por Categoria", data: sheetData(categorias), columns: [{ width: 12 }, { width: 28 }, { width: 16 }] },
+    { sheet: "Série Mensal", data: sheetData(serie), columns: [8, 8, 16, 16, 16].map(width => ({ width })) },
+  ]).toBuffer();
 }

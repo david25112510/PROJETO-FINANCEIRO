@@ -21,7 +21,7 @@ export const totpService = {
 
   gerarCodigosBackup(): string[] {
     return Array.from({ length: QUANTIDADE_CODIGOS_BACKUP }, () =>
-      randomBytes(5).toString("hex").match(/.{1,5}/g)!.join("-"),
+      randomBytes(10).toString("hex").match(/.{1,5}/g)!.join("-"),
     );
   },
 };

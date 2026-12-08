@@ -1,85 +1,55 @@
 import { ValidationError } from "@/lib/errors";
-import type { TransacaoImportada } from "@/services/importacao/types";
+import type { TransacaoImportada } from "./types";
+import { dataEstrita, valorEstrito, validarConteudo, MAX_IMPORT_ROWS } from "./validacao";
+const normalizar = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-const DIACRITICOS = /[̀-ͯ]/g;
-
-function normalizar(texto: string): string {
-  return texto.trim().toLowerCase().normalize("NFD").replace(DIACRITICOS, "");
-}
-
-function parseDataCsv(texto: string): Date | null {
-  const iso = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) {
-    const [, ano, mes, dia] = iso;
-    const data = new Date(Number(ano), Number(mes) - 1, Number(dia));
-    return Number.isNaN(data.getTime()) ? null : data;
-  }
-  const br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (br) {
-    const [, dia, mes, ano] = br;
-    const data = new Date(Number(ano), Number(mes) - 1, Number(dia));
-    return Number.isNaN(data.getTime()) ? null : data;
-  }
-  return null;
-}
-
-function parseValorCsv(texto: string): number | null {
-  let normalizado = texto.replace(/[R$\s]/gi, "");
-  if (/,\d{1,2}$/.test(normalizado)) {
-    normalizado = normalizado.replace(/\./g, "").replace(",", ".");
-  } else {
-    normalizado = normalizado.replace(/,/g, "");
-  }
-  const valor = Number(normalizado);
-  return Number.isNaN(valor) ? null : valor;
-}
-
-/**
- * Extrai transações de um CSV de extrato. Formato esperado (flexível a
- * maiúsculas/acentos): colunas `data`, `descricao`, `valor` e opcionalmente
- * `tipo` (RECEITA/DESPESA — se ausente, o sinal do valor decide). Aceita
- * separador `,` ou `;` e valores em formato BR (1.234,56) ou US (1234.56).
- */
-export function parseCsv(conteudo: string): TransacaoImportada[] {
-  const linhas = conteudo.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (linhas.length < 2) return [];
-
-  const delimitador = linhas[0].includes(";") ? ";" : ",";
-  const cabecalho = linhas[0].split(delimitador).map(normalizar);
-
-  const indiceData = cabecalho.indexOf("data");
-  const indiceDescricao = cabecalho.findIndex((c) => c === "descricao" || c === "historico");
-  const indiceValor = cabecalho.indexOf("valor");
-  const indiceTipo = cabecalho.indexOf("tipo");
-
-  if (indiceData === -1 || indiceDescricao === -1 || indiceValor === -1) {
-    throw new ValidationError(
-      "O CSV precisa ter as colunas 'data', 'descricao' e 'valor' (coluna 'tipo' é opcional).",
-      "CSV_COLUNAS_INVALIDAS",
-    );
-  }
-
-  const transacoes: TransacaoImportada[] = [];
-  for (const linha of linhas.slice(1)) {
-    const colunas = linha.split(delimitador);
-    const dataTexto = colunas[indiceData]?.trim();
-    const descricaoTexto = colunas[indiceDescricao]?.trim();
-    const valorTexto = colunas[indiceValor]?.trim();
-    if (!dataTexto || !descricaoTexto || !valorTexto) continue;
-
-    const data = parseDataCsv(dataTexto);
-    const valorNumerico = parseValorCsv(valorTexto);
-    if (!data || valorNumerico === null || valorNumerico === 0) continue;
-
-    let tipo: "RECEITA" | "DESPESA";
-    if (indiceTipo !== -1) {
-      tipo = normalizar(colunas[indiceTipo] ?? "") === "receita" ? "RECEITA" : "DESPESA";
+function lerLinhas(texto: string): string[][] {
+  const delimitador = texto.split(/\r?\n/, 1)[0].includes(";") ? ";" : ",";
+  const linhas: string[][] = [];
+  let linha: string[] = [], campo = "", aspas = false, fechado = false;
+  for (let i = 0; i <= texto.length; i++) {
+    const c = texto[i];
+    if (aspas) {
+      if (c === undefined) throw new ValidationError("CSV com aspas não fechadas.");
+      if (c === '"') {
+        if (texto[i + 1] === '"') { campo += '"'; i++; }
+        else { aspas = false; fechado = true; }
+      } else campo += c;
+    } else if (c === '"' && campo === "" && !fechado) aspas = true;
+    else if (c === delimitador || c === "\n" || c === "\r" || c === undefined) {
+      linha.push(campo); campo = ""; fechado = false;
+      if (c !== delimitador) {
+        if (linha.some(v => v.trim())) linhas.push(linha);
+        if (linhas.length > MAX_IMPORT_ROWS + 1) throw new ValidationError(`Máximo de ${MAX_IMPORT_ROWS} transações.`);
+        linha = [];
+        if (c === "\r" && texto[i + 1] === "\n") i++;
+      }
     } else {
-      tipo = valorNumerico >= 0 ? "RECEITA" : "DESPESA";
+      if (fechado || c === '"') throw new ValidationError("CSV com aspas ou delimitador inválido.");
+      campo += c;
     }
-
-    transacoes.push({ data, descricao: descricaoTexto, valor: Math.abs(valorNumerico), tipo });
   }
+  return linhas;
+}
 
-  return transacoes;
+export function parseCsv(conteudo: string): TransacaoImportada[] {
+  validarConteudo(conteudo);
+  const linhas = lerLinhas(conteudo.replace(/^\uFEFF/, ""));
+  if (!linhas.length) return [];
+  const cabecalho = linhas[0].map(normalizar);
+  const d = cabecalho.indexOf("data"), v = cabecalho.indexOf("valor"), t = cabecalho.indexOf("tipo");
+  const desc = cabecalho.findIndex(c => c === "descricao" || c === "historico");
+  if (d < 0 || v < 0 || desc < 0) throw new ValidationError("O CSV precisa ter as colunas 'data', 'descricao' e 'valor'.", "CSV_COLUNAS_INVALIDAS");
+  return linhas.slice(1).map((colunas, i) => {
+    const texto = colunas[d]?.trim() ?? "";
+    const iso = texto.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), br = texto.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const data = iso ? dataEstrita(+iso[1], +iso[2], +iso[3]) : br ? dataEstrita(+br[3], +br[2], +br[1]) : null;
+    const valor = valorEstrito(colunas[v] ?? "");
+    const descricao = colunas[desc]?.trim();
+    const tipo = t < 0 ? (valor !== null && valor > 0 ? "receita" : "despesa") : normalizar(colunas[t] ?? "");
+    if (colunas.length !== cabecalho.length || !data || valor === null || !descricao || descricao.length > 120 || !["receita", "despesa"].includes(tipo)) {
+      throw new ValidationError(`Registro ${i + 2} inválido: confira data, descrição, valor e tipo. Nenhuma transação foi importada.`);
+    }
+    return { data, descricao, valor: Math.abs(valor), tipo: tipo === "receita" ? "RECEITA" : "DESPESA" };
+  });
 }

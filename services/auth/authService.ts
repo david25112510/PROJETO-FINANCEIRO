@@ -1,14 +1,13 @@
 import type { User } from "@prisma/client";
 import { userRepository } from "@/repositories/userRepository";
 import { sessionRepository } from "@/repositories/sessionRepository";
-import { loginPendenteRepository } from "@/repositories/loginPendenteRepository";
+import { authTransactionRepository } from "@/repositories/authTransactionRepository";
 import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { passwordService } from "@/services/auth/passwordService";
 import { sessionTokenService } from "@/services/auth/sessionTokenService";
-import { totpService } from "@/services/auth/totpService";
 import { UnauthorizedError } from "@/lib/errors";
 
-export type SafeUser = Omit<User, "passwordHash" | "totpSecret" | "codigosBackup">;
+export type SafeUser = Omit<User, "passwordHash" | "totpSecret" | "codigosBackup" | "ultimoTotpStep">;
 
 export type RequestMeta = {
   userAgent?: string | null;
@@ -21,7 +20,6 @@ export type ResultadoLogin =
 
 const MAX_FALHAS_LOGIN = 5;
 const DURACAO_BLOQUEIO_MS = 15 * 60 * 1000;
-const DURACAO_LOGIN_PENDENTE_MS = 5 * 60 * 1000;
 
 export function toSafeUser(user: User): SafeUser {
   return {
@@ -63,31 +61,6 @@ async function registrarFalhaLogin(user: User, meta: RequestMeta) {
   });
 }
 
-async function criarSessao(user: User, meta: RequestMeta) {
-  const token = sessionTokenService.generate();
-  const expiresAt = sessionTokenService.newExpiryDate();
-
-  await sessionRepository.create({
-    userId: user.id,
-    tokenHash: sessionTokenService.hash(token),
-    expiresAt,
-    userAgent: meta.userAgent,
-    ipAddress: meta.ipAddress,
-  });
-
-  await userRepository.updateLastLogin(user.id);
-
-  await auditLogRepository.create({
-    userId: user.id,
-    action: "LOGIN",
-    entity: "User",
-    entityId: user.id,
-    ipAddress: meta.ipAddress,
-  });
-
-  return { token, expiresAt };
-}
-
 export const authService = {
   async login(email: string, password: string, meta: RequestMeta): Promise<ResultadoLogin> {
     const user = await userRepository.findByEmail(email.trim().toLowerCase());
@@ -112,67 +85,15 @@ export const authService = {
 
     await userRepository.resetarFalhasLogin(user.id);
 
-    if (user.totpAtivado) {
-      const pendente = await loginPendenteRepository.create({
-        userId: user.id,
-        expiresAt: new Date(Date.now() + DURACAO_LOGIN_PENDENTE_MS),
-        ipAddress: meta.ipAddress,
-        userAgent: meta.userAgent,
-      });
-      return { requerTotp: true, loginPendenteId: pendente.id };
-    }
-
-    const { token, expiresAt } = await criarSessao(user, meta);
-    return { requerTotp: false, user: toSafeUser(user), token, expiresAt };
+    const resultado = await authTransactionRepository.iniciar(user, meta);
+    if (resultado.requerTotp) return resultado;
+    return { ...resultado, user: toSafeUser(resultado.user) };
   },
 
   async verificarTotpLogin(loginPendenteId: string, codigo: string, meta: RequestMeta) {
-    const pendente = await loginPendenteRepository.findValidoComUsuario(loginPendenteId);
-    if (!pendente) {
-      throw new UnauthorizedError("Login expirado. Faça login novamente.", "LOGIN_PENDENTE_EXPIRADO");
-    }
-
-    const { user } = pendente;
-    const codigoValido = user.totpSecret ? await totpService.verificarCodigo(user.totpSecret, codigo) : false;
-
-    let usouCodigoBackup = false;
-    let valido = codigoValido;
-    if (!valido) {
-      const codigoNormalizado = codigo.trim().toLowerCase();
-      const indice = user.codigosBackup.indexOf(codigoNormalizado);
-      if (indice !== -1) {
-        valido = true;
-        usouCodigoBackup = true;
-        const restantes = [...user.codigosBackup];
-        restantes.splice(indice, 1);
-        await userRepository.atualizarCodigosBackup(user.id, restantes);
-      }
-    }
-
-    if (!valido) {
-      await auditLogRepository.create({
-        userId: user.id,
-        action: "TOTP_FALHOU",
-        entity: "User",
-        entityId: user.id,
-        ipAddress: meta.ipAddress,
-      });
-      throw new UnauthorizedError("Código inválido.", "TOTP_INVALIDO");
-    }
-
-    await loginPendenteRepository.delete(pendente.id);
-    if (usouCodigoBackup) {
-      await auditLogRepository.create({
-        userId: user.id,
-        action: "TOTP_CODIGO_BACKUP_USADO",
-        entity: "User",
-        entityId: user.id,
-        ipAddress: meta.ipAddress,
-      });
-    }
-
-    const { token, expiresAt } = await criarSessao(user, meta);
-    return { user: toSafeUser(user), token, expiresAt };
+    const resultado = await authTransactionRepository.concluir(loginPendenteId, codigo, meta);
+    if (!resultado) throw new UnauthorizedError("Código inválido ou já utilizado.", "TOTP_INVALIDO");
+    return { ...resultado, user: toSafeUser(resultado.user) };
   },
 
   async logout(token: string, meta: RequestMeta) {

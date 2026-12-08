@@ -26,6 +26,7 @@ export const passwordResetTokenRepository = {
         where: { tokenHash, expiresAt: { gt: now } },
       });
       if (!token) return null;
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${token.userId} FOR UPDATE`;
 
       const consumed = await tx.passwordResetToken.deleteMany({
         where: { id: token.id, tokenHash, expiresAt: { gt: now } },
@@ -41,6 +42,7 @@ export const passwordResetTokenRepository = {
         where: { userId: token.userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await tx.loginPendente.deleteMany({ where: { userId: token.userId } });
 
       return token.userId;
     });

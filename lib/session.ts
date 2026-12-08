@@ -7,7 +7,9 @@ export async function getRequestMeta(): Promise<RequestMeta> {
   const headersList = await headers();
   return {
     userAgent: headersList.get("user-agent"),
-    ipAddress: headersList.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+    ipAddress: process.env.VERCEL === "1"
+      ? (headersList.get("x-vercel-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) ?? null)
+      : process.env.TRUST_PROXY_HEADERS === "true" ? (headersList.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) ?? null) : null,
   };
 }
 
