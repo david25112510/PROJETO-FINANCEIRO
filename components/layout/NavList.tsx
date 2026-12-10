@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS } from "@/components/layout/navigation";
+import { NAV_ITEMS, NAV_GROUPS } from "@/components/layout/navigation";
 
 function NavigationPending() {
   const { pending } = useLinkStatus();
@@ -14,7 +14,9 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-1 px-3">
-      {NAV_ITEMS.map((item) => {
+      {NAV_GROUPS.map(group => <div key={group.label} className="mb-4">
+      <p className="px-3 pb-2 pt-3 text-xs font-medium text-[#8a7e99]">{group.label}</p>
+      {group.paths.map(path => NAV_ITEMS.find(item => item.href === path)!).map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
         const Icon = item.icon;
 
@@ -44,8 +46,8 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
             aria-current={isActive ? "page" : undefined}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? "border border-aqua-500/20 bg-[linear-gradient(110deg,rgba(21,154,156,.24),rgba(255,255,255,.10))] text-white shadow-[0_10px_24px_-16px_rgba(21,154,156,.9),inset_0_1px_0_rgba(255,255,255,.16)]"
-                : "border border-transparent text-graphite-200 hover:bg-white/10 hover:text-white"
+                ? "border border-[#e6ddf4] bg-[#eee7f8] text-[#68449b]"
+                : "border border-transparent text-[#696173] hover:bg-[#f1edf7] hover:text-[#49355f]"
             }`}
           >
             <Icon className="h-5 w-5 shrink-0" />
@@ -54,6 +56,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
           </Link>
         );
       })}
+      </div>)}
     </nav>
   );
 }

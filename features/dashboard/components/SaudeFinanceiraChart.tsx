@@ -11,20 +11,22 @@ function nomeMes(mes: string) {
 }
 
 export function SaudeFinanceiraChart({ dados }: { dados: IndicadoresDashboard["saudeFinanceira"] }) {
-  const [indice, setIndice] = useState(5);
+  const [indice, setIndice] = useState(Math.max(0, dados.meses.length - 1));
   const { meses, dividas } = dados;
-  const mes = meses[indice];
+  const selectedIndex = Math.min(indice, Math.max(0, meses.length - 1));
+  const mes = meses[selectedIndex];
+  if (!mes) return <section className="rounded-3xl bg-white p-6 text-graphite-500">Ainda não há meses para comparar.</section>;
   const temDados = meses.some(m => m.receitas > 0 || m.despesas > 0);
-  return <section className="overflow-hidden rounded-2xl border border-graphite-200 bg-surface p-5 shadow-sm sm:p-7" aria-labelledby="saude-titulo">
+  return <section className="overflow-hidden rounded-3xl border border-[#ece7f3] bg-surface p-5 shadow-sm sm:p-7" aria-labelledby="saude-titulo">
     <div className="flex flex-wrap justify-between gap-2">
-      <div><h2 id="saude-titulo" className="text-lg font-semibold text-graphite-900">Saúde financeira</h2><p className="mt-1 text-sm text-graphite-500">Uma visão clara das entradas, dos gastos e da evolução do seu saldo.</p></div>
+      <div><h2 id="saude-titulo" className="text-lg font-semibold text-graphite-900">Seu dinheiro em movimento</h2><p className="mt-1 text-sm text-graphite-500">Compare os meses e encontre seu ritmo. Toque em um mês para explorar.</p></div>
       <span className="self-start rounded-full bg-graphite-100 px-3 py-1 text-xs text-graphite-600">Últimos 6 meses</span>
     </div>
-    <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
+    <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="min-w-0">
         {!temDados && <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-graphite-500">Cadastre receitas e despesas para começar sua análise. Meses sem lançamentos não indicam equilíbrio financeiro.</p>}
-        <EvolucaoFinanceiraPlot meses={meses} indice={indice} onSelecionar={setIndice} />
-        <div aria-live="polite" className="mt-5 rounded-xl border border-graphite-100 bg-slate-50/70 p-4">
+        <EvolucaoFinanceiraPlot meses={meses} indice={selectedIndex} onSelecionar={setIndice} />
+        <div aria-live="polite" className="mt-5 rounded-2xl border border-[#ece7f3] bg-[#faf8ff] p-4">
           <p className={`text-sm font-medium ${mes.saldo < 0 ? "text-danger-600" : "text-graphite-900"}`}>{nomeMes(mes.mes)} · {mes.situacao}</p>
           <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
             <div><dt className="text-xs text-graphite-500">Receitas</dt><dd className="font-semibold">{formatarMoeda(mes.receitas)}</dd></div>
@@ -34,9 +36,9 @@ export function SaudeFinanceiraChart({ dados }: { dados: IndicadoresDashboard["s
           <p className="mt-3 text-xs text-graphite-600">{mes.margem === null ? "Sem receita registrada para calcular a margem." : `Margem do mês: ${mes.margem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%. Cálculo: (receitas − despesas) ÷ receitas × 100.`}</p>
         </div>
       </div>
-      <aside className="rounded-2xl border border-graphite-200 bg-gradient-to-b from-slate-50 to-white p-5">
-        <h3 className="text-sm font-semibold text-graphite-900">Evolução das dívidas</h3>
-        {dividas.quantidade === 0 ? <p className="mt-3 text-sm text-graphite-500">Nenhuma dívida cadastrada para acompanhar.</p> : <>
+      <aside className="rounded-3xl border border-[#e0ece6] bg-[#f2f8f4] p-5">
+        <h3 className="text-sm font-semibold text-graphite-900">Um passo de cada vez</h3>
+        {dividas.quantidade === 0 ? <p className="mt-3 text-sm text-graphite-500">Suas dívidas aparecem aqui quando você cadastrar uma.</p> : <>
           <p className="mt-4 text-xs text-graphite-500">Saldo devedor atual</p><p className="mt-1 break-words text-2xl font-semibold text-graphite-900">{formatarMoeda(dividas.atual)}</p>
           <p className="mt-2 text-xs text-graphite-500">Valor original somado: {formatarMoeda(dividas.original)}</p>
           <div role="progressbar" aria-label="Redução do saldo das dívidas" aria-valuenow={dividas.percentualBarra} aria-valuemin={0} aria-valuemax={100} className="mt-4 h-3 overflow-hidden rounded-full bg-graphite-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${dividas.percentualBarra}%` }} /></div>

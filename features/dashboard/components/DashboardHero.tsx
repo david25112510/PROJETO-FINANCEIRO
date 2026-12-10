@@ -1,67 +1,24 @@
 "use client";
-
 import Link from "next/link";
-import { IconCartoes, IconDespesas, IconPlus, IconReceitas } from "@/components/ui/icons";
+import { IconCartoes, IconDespesas, IconReceitas, IconMetas } from "@/components/ui/icons";
 import type { SafeUser } from "@/services/auth/authService";
 
-const atalhos = [
-  { href: "/receitas", label: "Nova receita", descricao: "Registrar entrada", icon: IconReceitas },
-  { href: "/despesas", label: "Nova despesa", descricao: "Registrar saída", icon: IconDespesas },
-  { href: "/cartoes", label: "Cartão", descricao: "Compra ou fatura", icon: IconCartoes },
+const shortcuts = [
+  { href: "/receitas?novo=1", label: "Nova receita", detail: "Dinheiro que chegou", icon: IconReceitas, color: "bg-[#dff2e9] text-[#26785d]" },
+  { href: "/despesas?novo=1", label: "Nova despesa", detail: "Gastos do dia a dia", icon: IconDespesas, color: "bg-[#ffeadf] text-[#b25536]" },
+  { href: "/despesas-fixas", label: "Contas fixas", detail: "Suas assinaturas e contas", icon: IconMetas, color: "bg-[#fff1cb] text-[#93701d]" },
+  { href: "/cartoes", label: "Meus cartões", detail: "Compras e faturas", icon: IconCartoes, color: "bg-[#eae3fa] text-[#7251aa]" },
 ];
-
-function saudacao(): string {
-  const hora = new Date().getHours();
-  if (hora < 12) return "Bom dia";
-  if (hora < 18) return "Boa tarde";
-  return "Boa noite";
-}
-
-function mesAtual(): string {
-  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date());
-}
-
 export function DashboardHero({ user }: { user: SafeUser }) {
-  const primeiroNome = user.name.split(" ")[0];
-
-  return (
-    <section className="overflow-hidden rounded-2xl border border-navy-800 bg-ink text-white shadow-[0_18px_45px_-30px_rgba(7,16,29,.9)]">
-      <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-aqua-500">Visão mensal</p>
-            <span className="hidden h-3 w-px bg-white/15 sm:block" />
-            <p className="text-xs text-graphite-300">{saudacao()}, {primeiroNome}</p>
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Resumo de {mesAtual()}</h1>
-          <p className="mt-2 text-sm text-graphite-300">Receitas, despesas, saldo e uso dos cartões consolidados no período.</p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Link href="/receitas" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-aqua-500 px-4 py-2 text-sm font-semibold text-white hover:bg-aqua-600">
-            <IconPlus className="size-4" />
-            Novo lançamento
-          </Link>
-          <Link href="/cartoes" className="inline-flex min-h-10 items-center rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white hover:bg-white/10">Cartões</Link>
-        </div>
-      </div>
-
-      <div className="grid border-t border-white/10 bg-white/[0.035] sm:grid-cols-3">
-        {atalhos.map((atalho) => {
-          const Icon = atalho.icon;
-          return (
-            <Link key={atalho.href} href={atalho.href} className="group flex items-center gap-3 border-b border-white/10 px-5 py-3.5 transition-colors last:border-b-0 hover:bg-white/[0.06] sm:border-b-0 sm:border-r sm:last:border-r-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-aqua-500">
-                <Icon className="size-4.5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-white">{atalho.label}</span>
-                <span className="block truncate text-xs text-graphite-400">{atalho.descricao}</span>
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </section>
-  );
+  return <section className="welcome-card relative overflow-hidden rounded-[28px] border border-white p-5 sm:p-6">
+    <div className="relative z-10">
+      <span className="inline-flex rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-[#7251aa]">Seu dinheiro, do seu jeito</span>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#342b48] sm:text-3xl">Oi, {user.name.split(" ")[0]} <svg aria-hidden="true" viewBox="0 0 40 40" className="ml-1 inline size-8 text-[#bb772b]" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="20" cy="20" r="7" fill="#ffe6a8" />{Array.from({ length: 8 }, (_, i) => <path key={i} d="M20 3v5" transform={`rotate(${i * 45} 20 20)`} strokeLinecap="round" />)}</svg></h1>
+      <p className="mt-2 max-w-lg text-sm leading-6 text-[#655d73]">Um olhar no seu mês. Mais espaço para os seus planos.</p>
+    </div>
+    <div className="relative z-10 mt-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">{shortcuts.map(s => <Link key={s.href} href={s.href} className="shortcut-card group flex min-h-16 items-center gap-3 rounded-2xl border border-white/80 bg-white/80 p-3 hover:bg-white sm:p-4">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-2xl ${s.color}`}><s.icon className="size-5" /></span>
+      <span className="min-w-0"><span className="block text-xs font-semibold text-[#3d344d] sm:text-sm">{s.label}</span><span className="mt-1 hidden text-xs text-graphite-500 sm:block">{s.detail}</span></span>
+    </Link>)}</div>
+  </section>;
 }

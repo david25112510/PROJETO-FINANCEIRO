@@ -20,7 +20,7 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: IconDashboard, disponivel: true },
+  { label: "Início", href: "/dashboard", icon: IconDashboard, disponivel: true },
   { label: "Organização financeira", href: "/organizacao-financeira", icon: IconMetas, disponivel: true },
   { label: "Receitas", href: "/receitas", icon: IconReceitas, disponivel: true },
   { label: "Despesas", href: "/despesas", icon: IconDespesas, disponivel: true },
@@ -33,4 +33,10 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Inteligência", href: "/inteligencia", icon: IconInteligencia, disponivel: true },
   { label: "Importação", href: "/importacao", icon: IconImportacao, disponivel: true },
   { label: "WhatsApp", href: "/whatsapp", icon: IconWhatsapp, disponivel: true },
+];
+
+export const NAV_GROUPS = [
+  { label: "Dia a dia", paths: ["/dashboard", "/receitas", "/despesas", "/despesas-fixas", "/cartoes"] },
+  { label: "Planejamento", paths: ["/organizacao-financeira", "/metas", "/dividas", "/financiamentos"] },
+  { label: "Análises e ferramentas", paths: ["/relatorios", "/inteligencia", "/importacao", "/whatsapp"] },
 ];

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { excluirCompra } from "@/features/cartoes/api";
 import { useEffect, useState } from "react";
 import { DataTable, type Coluna } from "@/components/ui/DataTable";
@@ -23,13 +24,15 @@ import { formatarData, formatarMoeda } from "@/lib/format";
 const PAGE_SIZE = 10;
 
 type Props = {
+  abrirNovo?: boolean;
   titulo: string;
   descricao: string;
   recurso: Recurso;
   tipoCategoria: TipoCategoria;
 };
 
-export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: Props) {
+export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria, abrirNovo = false }: Props) {
+  const router = useRouter();
   const [itens, setItens] = useState<LancamentoDto[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -39,7 +42,7 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [categorias, setCategorias] = useState<CategoriaDto[]>([]);
-  const [modalAberto, setModalAberto] = useState(false);
+  const [modalAberto, setModalAberto] = useState(abrirNovo);
   const [itemEditando, setItemEditando] = useState<LancamentoDto | null>(null);
   const [chaveModal, setChaveModal] = useState(0);
   const [itemExcluindo, setItemExcluindo] = useState<LancamentoDto | null>(null);
@@ -246,7 +249,7 @@ export function LancamentosPage({ titulo, descricao, recurso, tipoCategoria }: P
       <LancamentoFormModal
         key={chaveModal}
         open={modalAberto}
-        onClose={() => setModalAberto(false)}
+        onClose={() => { setModalAberto(false); if (abrirNovo) router.replace(`/${recurso}`, { scroll: false }); }}
         recurso={recurso}
         tipoCategoria={tipoCategoria}
         categorias={categorias}

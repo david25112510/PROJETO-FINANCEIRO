@@ -5,7 +5,7 @@ export function CategoriaBarList({ titulo, itens }: { titulo: string; itens: Ite
   const total = itens.reduce((soma, item) => soma + item.total, 0);
 
   return (
-    <div className="rounded-xl border border-graphite-200 bg-surface p-5 shadow-sm">
+    <div className="rounded-3xl border border-[#ece7f3] bg-surface p-5 shadow-sm">
       <h3 className="mb-4 text-sm font-semibold text-graphite-700">{titulo}</h3>
 
       {itens.length === 0 ? (
@@ -16,14 +16,14 @@ export function CategoriaBarList({ titulo, itens }: { titulo: string; itens: Ite
             const percentual = total > 0 ? Math.round((item.total / total) * 100) : 0;
             return (
               <div key={item.categoriaId ?? "sem-categoria"}>
-                <div className="mb-1 flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2 text-graphite-700">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.cor }} />
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                  <span className="flex min-w-0 items-center gap-2 break-words text-graphite-700">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.cor }} />
                     {item.nome}
                   </span>
-                  <span className="numero-destaque font-medium text-graphite-900">{formatarMoeda(item.total)}</span>
+                  <span className="numero-destaque font-medium text-graphite-900">{formatarMoeda(item.total)} <span className="ml-1 text-xs font-normal text-graphite-500">{percentual}%</span></span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-graphite-100">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-graphite-100">
                   <div className="h-full rounded-full" style={{ width: `${percentual}%`, backgroundColor: item.cor }} />
                 </div>
               </div>

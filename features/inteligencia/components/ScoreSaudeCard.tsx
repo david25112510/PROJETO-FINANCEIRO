@@ -18,16 +18,16 @@ const COR_NIVEL: Record<NivelSaude, string> = {
 export function ScoreSaudeCard({ score }: { score: ScoreSaudeDto }) {
   return (
     <section className="depth-card overflow-hidden rounded-3xl border border-white/80 bg-surface">
-      <div className="tech-noise grid bg-gradient-to-br from-ink via-navy-900 to-navy-700 p-5 text-white sm:grid-cols-[180px_1fr] sm:items-center sm:gap-6 sm:p-6">
+      <div className="grid bg-[#f2edf9] p-5 text-[#49385d] sm:grid-cols-[180px_1fr] sm:items-center sm:gap-6 sm:p-6">
         <div className="flex flex-col items-center sm:items-start">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-aqua-500">Saúde financeira</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7251aa]">Saúde financeira</p>
           <div
-            className="relative mt-4 flex size-36 items-center justify-center rounded-full shadow-[0_0_38px_rgba(21,154,156,.28)]"
-            style={{ background: `conic-gradient(#34d7d9 ${score.score * 3.6}deg, rgba(255,255,255,.10) 0deg)` }}
+            className="relative mt-4 flex size-36 items-center justify-center rounded-full "
+            style={{ background: `conic-gradient(#9675ca ${score.score * 3.6}deg, #e1d7ef 0deg)` }}
           >
-            <div className="flex size-28 flex-col items-center justify-center rounded-full bg-navy-900 shadow-inner">
+            <div className="flex size-28 flex-col items-center justify-center rounded-full bg-[#faf7ff]">
               <span className="numero-destaque text-4xl font-semibold">{score.score}</span>
-              <span className="text-xs text-navy-100">de 100 pontos</span>
+              <span className="text-xs text-[#82718f]">de 100 pontos</span>
             </div>
           </div>
           <span className={`mt-4 rounded-full px-3 py-1 text-xs font-semibold ${COR_NIVEL[score.nivel]}`}>{ROTULO_NIVEL[score.nivel]}</span>
@@ -37,7 +37,7 @@ export function ScoreSaudeCard({ score }: { score: ScoreSaudeDto }) {
 
       <div className="grid gap-px bg-graphite-100 sm:grid-cols-2">
         {score.componentes.map((componente) => {
-          const percentual = Math.round((componente.pontuacao / componente.pontuacaoMaxima) * 100);
+          const percentual = Math.round(((componente.pontuacaoMaxima > 0 ? Math.max(0, Math.min(1, componente.pontuacao / componente.pontuacaoMaxima)) : 0)) * 100);
           return (
             <div key={componente.chave} className="bg-[linear-gradient(145deg,#fff,#f7fafc)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">

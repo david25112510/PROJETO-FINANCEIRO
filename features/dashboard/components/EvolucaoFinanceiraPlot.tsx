@@ -1,50 +1,48 @@
-﻿"use client";
-import { useId } from "react";
+"use client";
+import { useId, useState } from "react";
 import type { MesFinanceiro } from "@/services/dashboard/saudeFinanceira";
 import { formatarMoeda } from "@/lib/format";
+import { useChartWidth } from "@/components/ui/useChartWidth";
 
-const abreviar = (n: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const mesCurto = (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" });
+const compact = (n: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const month = (m: string) => new Date(m + "-01T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" });
+const series = [{ key: "receitas", label: "Receitas", color: "#168675" }, { key: "despesas", label: "Despesas + cartão", color: "#d86c50" }] as const;
+
 export function EvolucaoFinanceiraPlot({ meses, indice, onSelecionar }: { meses: MesFinanceiro[]; indice: number; onSelecionar: (i: number) => void }) {
   const id = useId().replaceAll(":", "");
-  const tetoBruto = Math.max(1, ...meses.flatMap(m => [m.receitas, m.despesas]));
-  const unidade = 10 ** Math.floor(Math.log10(tetoBruto));
-  const teto = Math.ceil(tetoBruto / unidade) * unidade;
-  const esquerda = 66, direita = 714, topo = 22, base = 250;
-  const x = (i: number) => esquerda + i * (direita - esquerda) / Math.max(1, meses.length - 1);
-  const y = (v: number) => base - v / teto * (base - topo);
-  const caminho = (chave: "receitas" | "despesas") => meses.map((m, i) => `${i ? "L" : "M"} ${x(i)} ${y(m[chave])}`).join(" ");
-  const selecionado = meses[indice];
-  if (!selecionado) return null;
+  const { ref, width } = useChartWidth();
+  const [view, setView] = useState<"barras" | "linhas">("barras");
+  const max = Math.max(1, ...meses.flatMap(m => [m.receitas, m.despesas]));
+  const unit = 10 ** Math.floor(Math.log10(max));
+  const ceiling = Math.ceil(max / unit) * unit;
+  const left = 44, right = width - 12, top = 24, base = 218;
+  const step = Math.max(1, (right - left) / Math.max(1, meses.length));
+  const x = (i: number) => left + step * (i + .5);
+  const y = (v: number) => base - v / ceiling * (base - top);
+  const bar = Math.min(22, step * .28);
+  const line = (key: "receitas" | "despesas") => meses.map((m, i) => `${i ? "L" : "M"} ${x(i)} ${y(m[key])}`).join(" ");
+  if (!meses.length) return <p className="py-8 text-sm text-graphite-500">Seus lançamentos vão aparecer aqui.</p>;
   return <div className="mt-5">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-      <span className="font-medium uppercase tracking-wider text-graphite-400">Movimentação em R$</span>
-      <div className="flex gap-4"><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-teal-600" />Receitas</span><span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500" />Despesas + cartão</span></div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-3 text-xs text-graphite-600">{series.map(s => <span key={s.key} className="flex items-center gap-1.5"><i className="size-2.5 rounded-full" style={{ background: s.color }} />{s.label}</span>)}</div>
+      <div className="flex rounded-full bg-[#f1eef9] p-1" role="group" aria-label="Tipo de gráfico">{(["barras", "linhas"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-10 rounded-full px-4 text-xs font-semibold ${view === v ? "bg-white text-[#6750a4] shadow-sm" : "text-graphite-500"}`}>{v === "barras" ? "Barras" : "Linhas"}</button>)}</div>
     </div>
-    <div className="overflow-hidden rounded-xl border border-graphite-100 bg-gradient-to-b from-white to-slate-50/70">
-      <svg viewBox="0 0 750 280" className="block w-full" role="img" aria-labelledby={id + "-titulo " + id + "-desc"}>
-        <title id={id + "-titulo"}>Evolução mensal de receitas e despesas</title>
-        <desc id={id + "-desc"}>Gráfico dos últimos seis meses. Os valores exatos estão nos botões de mês e no resumo abaixo. Previsões de despesas fixas não pagas não entram nas despesas realizadas.</desc>
-        <defs>
-          <linearGradient id={id + "-receita"} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0d9488" stopOpacity=".20" /><stop offset="100%" stopColor="#0d9488" stopOpacity=".015" /></linearGradient>
-          <linearGradient id={id + "-despesa"} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f59e0b" stopOpacity=".16" /><stop offset="100%" stopColor="#f59e0b" stopOpacity=".01" /></linearGradient>
-        </defs>
-        {[0, 1, 2, 3, 4].map(n => <g key={n}><line x1={esquerda} x2={direita} y1={y(teto * n / 4)} y2={y(teto * n / 4)} stroke="#e2e8f0" strokeDasharray={n ? "3 5" : undefined} /><text x={esquerda - 12} y={y(teto * n / 4) + 4} textAnchor="end" fontSize="11" fill="#64748b">{abreviar(teto * n / 4)}</text></g>)}
-        <path d={caminho("receitas") + ` L ${x(meses.length - 1)} ${base} L ${esquerda} ${base} Z`} fill={`url(#${id}-receita)`} />
-        <path d={caminho("despesas") + ` L ${x(meses.length - 1)} ${base} L ${esquerda} ${base} Z`} fill={`url(#${id}-despesa)`} />
-        <line x1={x(indice)} x2={x(indice)} y1={topo} y2={base} stroke="#94a3b8" strokeDasharray="4 5" />
-        <path d={caminho("receitas")} fill="none" stroke="#0d9488" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        <path d={caminho("despesas")} fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+    <div ref={ref} className="min-w-0 rounded-2xl bg-[#faf9fd]">
+      <svg viewBox={`0 0 ${width} 246`} width="100%" height="246" role="img" aria-labelledby={id + "-title"}>
+        <title id={id + "-title"}>Receitas e despesas por mês, em reais. Selecione um mês abaixo para consultar os valores.</title>
+        <defs>{series.map(s => <linearGradient key={s.key} id={`${id}-${s.key}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.color} stopOpacity=".22" /><stop offset="1" stopColor={s.color} stopOpacity=".02" /></linearGradient>)}</defs>
+        {[0, 1, 2, 3, 4].map(n => <g key={n}><line x1={left} x2={right} y1={y(ceiling * n / 4)} y2={y(ceiling * n / 4)} stroke="#e7e3ee" strokeDasharray="3 5" /><text x={left - 7} y={y(ceiling * n / 4) + 4} textAnchor="end" fontSize="11" fill="#6d6878">{compact(ceiling * n / 4)}</text></g>)}
+        <rect x={left + step * indice} y={top - 10} width={step} height={base - top + 20} rx="12" fill="#7960b5" opacity=".055" />
+        {view === "linhas" && series.map(s => <g key={s.key}><path d={`${line(s.key)} L ${x(meses.length - 1)} ${base} L ${x(0)} ${base} Z`} fill={`url(#${id}-${s.key})`} /><path d={line(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeDasharray={s.key === "despesas" ? "6 4" : undefined} strokeLinecap="round" strokeLinejoin="round" /></g>)}
         {meses.map((m, i) => <g key={m.mes}>
-          <circle cx={x(i)} cy={y(m.receitas)} r={indice === i ? 5 : 3} fill="white" stroke="#0d9488" strokeWidth="2" />
-          <circle cx={x(i)} cy={y(m.despesas)} r={indice === i ? 5 : 3} fill="white" stroke="#f59e0b" strokeWidth="2" />
-          <text x={x(i)} y={272} textAnchor="middle" fontSize="11" fill="#64748b">{mesCurto(m.mes)}</text>
-          <rect x={Math.max(esquerda, x(i) - 50)} y={topo} width={i === meses.length - 1 ? 50 : 100} height={base - topo} fill="transparent" aria-hidden="true" onMouseEnter={() => onSelecionar(i)} onClick={() => onSelecionar(i)} className="cursor-pointer" />
+          {series.map((s, j) => view === "barras" ? <rect key={s.key} x={x(i) + (j ? 2 : -bar - 2)} y={y(m[s.key])} width={bar} height={Math.max(0, base - y(m[s.key]))} rx="5" fill={s.color} opacity={i === indice ? 1 : .65} /> : <circle key={s.key} cx={x(i)} cy={y(m[s.key])} r={indice === i ? 5 : 3} fill="white" stroke={s.color} strokeWidth="2" />)}
+          <text x={x(i)} y="239" textAnchor="middle" fontSize="11" fill="#6d6878">{month(m.mes)}</text>
+          <rect x={left + step * i} y={top - 10} width={step} height={base - top + 20} fill="transparent" aria-hidden="true" onMouseEnter={() => onSelecionar(i)} onClick={() => onSelecionar(i)} className="cursor-pointer" />
         </g>)}
       </svg>
     </div>
-    <div className="mt-3 grid grid-cols-6 gap-1" aria-label="Selecionar mês do gráfico">
-      {meses.map((m, i) => <button key={m.mes} type="button" aria-pressed={i === indice} aria-label={`${m.mes}: receitas ${formatarMoeda(m.receitas)}, despesas ${formatarMoeda(m.despesas)}`} onClick={() => onSelecionar(i)} onFocus={() => onSelecionar(i)} className={`rounded-lg px-1 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-aqua-500 ${i === indice ? "bg-navy-900 text-white shadow-sm" : "text-graphite-500 hover:bg-graphite-100"}`}>{mesCurto(m.mes)}<span className="hidden sm:inline"> {m.mes.slice(2, 4)}</span></button>)}
+    <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Selecionar mês do gráfico">
+      {meses.map((m, i) => <button key={m.mes} type="button" aria-pressed={i === indice} aria-label={`${m.mes}: receitas ${formatarMoeda(m.receitas)}, despesas ${formatarMoeda(m.despesas)}`} onClick={() => onSelecionar(i)} className={`min-h-11 rounded-xl px-2 text-xs font-semibold ${i === indice ? "bg-[#ede7fa] text-[#604398]" : "text-graphite-500 hover:bg-graphite-50"}`}>{month(m.mes)} {m.mes.slice(2, 4)}</button>)}
     </div>
   </div>;
 }
