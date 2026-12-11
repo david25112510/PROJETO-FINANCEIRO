@@ -1,7 +1,9 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
-const databaseUrl = process.env.DIRECT_URL ?? env("DATABASE_URL");
+// Client generation runs during installation and does not need a database.
+// Database commands still require a real URL; Prisma validates it on use.
+const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL || undefined;
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
