@@ -3,7 +3,6 @@ import { decryptMfa } from "./mfaCrypto";
 import { z } from "zod";
 import { userRepository } from "@/repositories/userRepository";
 import { sessionRepository } from "@/repositories/sessionRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { passwordService } from "@/services/auth/passwordService";
 import { totpService } from "@/services/auth/totpService";
 import { NotFoundError, UnauthorizedError, ValidationError } from "@/lib/errors";
@@ -49,7 +48,6 @@ export const segurancaService = {
 
     const codigosBackup = totpService.gerarCodigosBackup();
     await userRepository.ativarTotp(userId, user.totpSecret, codigosBackup);
-    await auditLogRepository.create({ userId, action: "TOTP_ATIVADO", entity: "User", entityId: userId });
 
     return { codigosBackup };
   },
@@ -66,7 +64,6 @@ export const segurancaService = {
     }
 
     await userRepository.desativarTotp(userId, user.passwordHash);
-    await auditLogRepository.create({ userId, action: "TOTP_DESATIVADO", entity: "User", entityId: userId });
   },
 
   async listarSessoes(userId: string, tokenHashAtual: string) {
@@ -83,6 +80,5 @@ export const segurancaService = {
 
   async revogarSessao(id: string, userId: string) {
     await sessionRepository.revokeById(id, userId);
-    await auditLogRepository.create({ userId, action: "SESSAO_REVOGADA", entity: "Session", entityId: id });
   },
 };

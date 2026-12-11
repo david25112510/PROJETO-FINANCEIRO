@@ -2,7 +2,6 @@ import type { User } from "@prisma/client";
 import { userRepository } from "@/repositories/userRepository";
 import { sessionRepository } from "@/repositories/sessionRepository";
 import { authTransactionRepository } from "@/repositories/authTransactionRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { passwordService } from "@/services/auth/passwordService";
 import { sessionTokenService } from "@/services/auth/sessionTokenService";
 import { UnauthorizedError } from "@/lib/errors";
@@ -27,6 +26,7 @@ export function toSafeUser(user: User): SafeUser {
     name: user.name,
     email: user.email,
     avatarUrl: user.avatarUrl,
+    emailVerifiedAt: user.emailVerifiedAt,
     theme: user.theme,
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
@@ -38,27 +38,8 @@ export function toSafeUser(user: User): SafeUser {
 }
 
 async function registrarFalhaLogin(user: User, meta: RequestMeta) {
-  const atualizado = await userRepository.incrementarFalhasLogin(user.id);
-
-  if (atualizado.falhasLoginConsecutivas >= MAX_FALHAS_LOGIN) {
-    await userRepository.bloquearAte(user.id, new Date(Date.now() + DURACAO_BLOQUEIO_MS));
-    await auditLogRepository.create({
-      userId: user.id,
-      action: "CONTA_BLOQUEADA",
-      entity: "User",
-      entityId: user.id,
-      metadata: { falhas: atualizado.falhasLoginConsecutivas },
-      ipAddress: meta.ipAddress,
-    });
-  }
-
-  await auditLogRepository.create({
-    userId: user.id,
-    action: "LOGIN_FALHOU",
-    entity: "User",
-    entityId: user.id,
-    ipAddress: meta.ipAddress,
-  });
+  // Contador, bloqueio e auditoria na mesma transação (item 5).
+  await userRepository.registrarFalhaLogin(user.id, MAX_FALHAS_LOGIN, DURACAO_BLOQUEIO_MS, meta.ipAddress);
 }
 
 export const authService = {
@@ -83,6 +64,14 @@ export const authService = {
       throw new UnauthorizedError("E-mail ou senha inválidos.");
     }
 
+    // Só revelado após senha correta: não enumera e-mails cadastrados.
+    if (!user.emailVerifiedAt) {
+      throw new UnauthorizedError(
+        "Confirme seu e-mail para entrar. Verifique sua caixa de entrada ou solicite um novo link de confirmação.",
+        "EMAIL_NAO_CONFIRMADO",
+      );
+    }
+
     await userRepository.resetarFalhasLogin(user.id);
 
     const resultado = await authTransactionRepository.iniciar(user, meta);
@@ -99,24 +88,14 @@ export const authService = {
   async logout(token: string, meta: RequestMeta) {
     const tokenHash = sessionTokenService.hash(token);
     const session = await sessionRepository.findActiveByTokenHash(tokenHash);
-
-    await sessionRepository.revokeByTokenHash(tokenHash);
-
-    if (session) {
-      await auditLogRepository.create({
-        userId: session.userId,
-        action: "LOGOUT",
-        entity: "User",
-        entityId: session.userId,
-        ipAddress: meta.ipAddress,
-      });
-    }
+    // Revogação e auditoria na mesma transação (item 5).
+    await sessionRepository.revokeByTokenHashComAuditoria(tokenHash, session?.userId ?? null, meta.ipAddress);
   },
 
   async validateSession(token: string): Promise<SafeUser | null> {
     const tokenHash = sessionTokenService.hash(token);
     const session = await sessionRepository.findActiveByTokenHashWithUser(tokenHash);
-    if (!session) return null;
+    if (!session || !session.user.emailVerifiedAt) return null;
     return toSafeUser(session.user);
   },
 };

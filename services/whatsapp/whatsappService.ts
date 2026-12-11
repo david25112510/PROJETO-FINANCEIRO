@@ -1,7 +1,7 @@
 import { randomInt } from "crypto";
 import { telefoneWhatsappRepository } from "@/repositories/telefoneWhatsappRepository";
 import { mensagemWhatsappRepository } from "@/repositories/mensagemWhatsappRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
+import { prisma } from "@/lib/prisma";
 import { receitaService } from "@/services/financeiro/receitaService";
 import { despesaService } from "@/services/financeiro/despesaService";
 import { dashboardService } from "@/services/dashboard/dashboardService";
@@ -53,8 +53,14 @@ export const whatsappService = {
 
     const codigo = gerarCodigo();
     const expiraEm = new Date(Date.now() + DURACAO_CODIGO_MS);
-    await telefoneWhatsappRepository.iniciarVinculo(userId, numero, codigo, expiraEm);
-    await auditLogRepository.create({ userId, action: "WHATSAPP_VINCULO_INICIADO", entity: "TelefoneWhatsapp" });
+    await prisma.$transaction(async tx => {
+      await tx.telefoneWhatsapp.upsert({
+        where: { userId },
+        create: { userId, numero, codigoVerificacao: codigo, codigoExpiraEm: expiraEm, verificado: false },
+        update: { numero, codigoVerificacao: codigo, codigoExpiraEm: expiraEm, verificado: false },
+      });
+      await tx.auditLog.create({ data: { userId, action: "WHATSAPP_VINCULO_INICIADO", entity: "TelefoneWhatsapp" } });
+    });
 
     return { numero, codigo, expiraEm };
   },
@@ -67,8 +73,12 @@ export const whatsappService = {
   },
 
   async desvincular(userId: string) {
-    await telefoneWhatsappRepository.remover(userId);
-    await auditLogRepository.create({ userId, action: "WHATSAPP_DESVINCULADO", entity: "TelefoneWhatsapp" });
+    await prisma.$transaction(async tx => {
+      const { count } = await tx.telefoneWhatsapp.deleteMany({ where: { userId } });
+      if (count > 0) {
+        await tx.auditLog.create({ data: { userId, action: "WHATSAPP_DESVINCULADO", entity: "TelefoneWhatsapp" } });
+      }
+    });
   },
 
   /**
@@ -97,11 +107,16 @@ export const whatsappService = {
       });
 
       if (codigoValido) {
-        await telefoneWhatsappRepository.confirmarVinculo(telefone.id);
-        await auditLogRepository.create({
-          userId: telefone.userId,
-          action: "WHATSAPP_VINCULADO",
-          entity: "TelefoneWhatsapp",
+        await prisma.$transaction(async tx => {
+          const { count } = await tx.telefoneWhatsapp.updateMany({
+            where: { id: telefone.id, verificado: false },
+            data: { verificado: true, codigoVerificacao: null, codigoExpiraEm: null },
+          });
+          if (count > 0) {
+            await tx.auditLog.create({
+              data: { userId: telefone.userId, action: "WHATSAPP_VINCULADO", entity: "TelefoneWhatsapp" },
+            });
+          }
         });
         await enviarResposta(numero, "Número vinculado com sucesso! Agora você pode registrar receitas e despesas por aqui.");
       } else {

@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { userRepository } from "@/repositories/userRepository";
 import { passwordResetTokenRepository } from "@/repositories/passwordResetTokenRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { passwordService } from "@/services/auth/passwordService";
 import { senhaForteSchema } from "@/services/auth/userService";
 import { ValidationError } from "@/lib/errors";
@@ -103,17 +102,10 @@ export const passwordResetService = {
     }
 
     const passwordHash = await passwordService.hash(senha);
-    const userId = await passwordResetTokenRepository.resetPassword(tokenHash, passwordHash);
+    const userId = await passwordResetTokenRepository.resetPassword(tokenHash, passwordHash, ipAddress);
     if (!userId) {
       throw new ValidationError("Link inválido ou expirado. Solicite uma nova recuperação.", "TOKEN_REDEFINICAO_INVALIDO");
     }
 
-    await auditLogRepository.create({
-      userId,
-      action: "SENHA_RECUPERADA",
-      entity: "User",
-      entityId: userId,
-      ipAddress,
-    });
   },
 };

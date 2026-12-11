@@ -45,6 +45,18 @@ export const sessionRepository = {
     });
   },
 
+  async revokeByTokenHashComAuditoria(tokenHash: string, userId: string | null, ipAddress?: string | null): Promise<void> {
+    await prisma.$transaction(async tx => {
+      const { count } = await tx.session.updateMany({
+        where: { tokenHash, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count > 0 && userId) {
+        await tx.auditLog.create({ data: { userId, action: "LOGOUT", entity: "User", entityId: userId, ipAddress } });
+      }
+    });
+  },
+
   async revokeAllForUser(userId: string): Promise<void> {
     await prisma.session.updateMany({
       where: { userId, revokedAt: null },
@@ -67,9 +79,14 @@ export const sessionRepository = {
   },
 
   async revokeById(id: string, userId: string): Promise<void> {
-    await prisma.session.updateMany({
-      where: { id, userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    await prisma.$transaction(async tx => {
+      const { count } = await tx.session.updateMany({
+        where: { id, userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (count > 0) {
+        await tx.auditLog.create({ data: { userId, action: "SESSAO_REVOGADA", entity: "Session", entityId: id } });
+      }
     });
   },
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { userRepository } from "@/repositories/userRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
+import { prisma } from "@/lib/prisma";
 import { passwordService } from "@/services/auth/passwordService";
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "@/lib/errors";
 import { toSafeUser, type SafeUser } from "@/services/auth/authService";
@@ -29,7 +29,11 @@ export const trocarSenhaSchema = z.object({
 export type TrocarSenhaDto = z.infer<typeof trocarSenhaSchema>;
 
 export const userService = {
-  async createUser(input: CreateUserDto, actorUserId?: string | null): Promise<SafeUser> {
+  async createUser(
+    input: CreateUserDto,
+    actorUserId?: string | null,
+    opcoes?: { emailVerificado?: boolean },
+  ): Promise<SafeUser> {
     const data = createUserSchema.parse(input);
 
     const existente = await userRepository.findByEmail(data.email);
@@ -38,20 +42,30 @@ export const userService = {
     }
 
     const passwordHash = await passwordService.hash(data.password);
-    const user = await userRepository.create({
-      name: data.name,
-      email: data.email,
-      passwordHash,
-    });
-
-    await auditLogRepository.create({
-      userId: actorUserId ?? user.id,
-      action: "CREATE",
-      entity: "User",
-      entityId: user.id,
-    });
-
-    return toSafeUser(user);
+    try {
+      // Cadastro e auditoria na mesma transação. Cadastros públicos nascem
+      // sem e-mail verificado; apenas o seed/admin pode nascer verificado.
+      const user = await prisma.$transaction(async tx => {
+        const criado = await tx.user.create({
+          data: {
+            name: data.name,
+            email: data.email,
+            passwordHash,
+            emailVerifiedAt: opcoes?.emailVerificado ? new Date() : null,
+          },
+        });
+        await tx.auditLog.create({
+          data: { userId: actorUserId ?? criado.id, action: "CREATE", entity: "User", entityId: criado.id },
+        });
+        return criado;
+      });
+      return toSafeUser(user);
+    } catch (error) {
+      if ((error as { code?: string }).code === "P2002") {
+        throw new ConflictError("Já existe um usuário com este e-mail.", "EMAIL_EM_USO");
+      }
+      throw error;
+    }
   },
 
   async trocarSenha(userId: string, input: TrocarSenhaDto, tokenHashAtual?: string): Promise<void> {
