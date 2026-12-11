@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
 
 export const emailConfirmationTokenRepository = {
-  /** Substitui tokens anteriores e cria um novo, atomicamente. */
-  async replaceForUser(data: { userId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
+  /** Preserva links válidos: uma falha no novo envio não pode invalidá-los. */
+  async createForUser(data: { userId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
     await prisma.$transaction(async tx => {
-      await tx.emailConfirmationToken.deleteMany({ where: { userId: data.userId } });
+      await tx.emailConfirmationToken.deleteMany({ where: { userId: data.userId, expiresAt: { lte: new Date() } } });
       await tx.emailConfirmationToken.create({ data });
     });
   },

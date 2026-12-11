@@ -10,7 +10,7 @@ const LIMITE_POR_IP = 5;
 const LIMITE_POR_EMAIL = 3;
 const JANELA_RATE_LIMIT_MS = 15 * 60 * 1000;
 const MENSAGEM_GENERICA =
-  "Se o e-mail estiver cadastrado e ainda não confirmado, enviaremos um novo link de confirmação.";
+  "Solicitação recebida. Se sua conta aguarda confirmação, confira sua caixa de entrada e o spam. Se o link não chegar, tente novamente mais tarde. Links anteriores continuam válidos até expirar ou confirmar.";
 
 export const POST = createApiHandler(async (req) => {
   const meta = await getRequestMeta();

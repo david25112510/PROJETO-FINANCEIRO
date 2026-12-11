@@ -16,18 +16,21 @@ export const POST = createApiHandler(async (req) => {
     return fail("MUITAS_TENTATIVAS", "Muitas tentativas de cadastro. Tente novamente mais tarde.", 429);
   }
 
+  if (!emailConfirmationService.configurado()) {
+    return fail("CONFIRMACAO_NAO_CONFIGURADA", "Cadastro temporariamente indisponível. Tente novamente mais tarde.", 503);
+  }
   const body = await req.json();
   const user = await userService.createUser(body, null);
 
-  // Sem login automático: a conta só entra após confirmar o e-mail (link de
-  // 24h). Se o Resend não estiver configurado, o serviço apenas registra um
-  // aviso no log — o cadastro não quebra e o reenvio fica disponível.
   const baseUrl = process.env.APP_BASE_URL || new URL(req.url).origin;
-  await emailConfirmationService.solicitarParaUsuario(user, baseUrl);
+  const emailEnviado = await emailConfirmationService.solicitarParaUsuario(user, baseUrl);
 
   return ok({
     user,
     requerConfirmacaoEmail: true,
-    message: "Conta criada. Enviamos um link de confirmação para o seu e-mail; ele expira em 24 horas.",
+    emailEnviado,
+    message: emailEnviado
+      ? "Conta criada. Enviamos um link de confirmação para o seu e-mail; ele expira em 24 horas."
+      : "Conta criada, mas não foi possível enviar a confirmação. Solicite um novo link em instantes. Confirme o e-mail antes de entrar.",
   });
 });

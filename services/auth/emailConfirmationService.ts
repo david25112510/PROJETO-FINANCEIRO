@@ -36,6 +36,7 @@ async function enviarEmail(to: string, name: string, confirmUrl: string): Promis
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -59,7 +60,7 @@ async function enviarEmail(to: string, name: string, confirmUrl: string): Promis
 async function emitirEEnviar(user: { id: string; email: string; name: string }, baseUrl: string): Promise<boolean> {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashTokenConfirmacao(token);
-  await emailConfirmationTokenRepository.replaceForUser({
+  await emailConfirmationTokenRepository.createForUser({
     userId: user.id,
     tokenHash,
     expiresAt: new Date(Date.now() + DURACAO_TOKEN_CONFIRMACAO_MS),
@@ -77,6 +78,9 @@ async function emitirEEnviar(user: { id: string; email: string; name: string }, 
 }
 
 export const emailConfirmationService = {
+  configurado(): boolean {
+    return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  },
   /** Envia (ou reenvia) a confirmação para um usuário recém-criado. */
   async solicitarParaUsuario(
     user: { id: string; email: string; name: string },

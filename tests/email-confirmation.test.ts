@@ -32,6 +32,9 @@ it(
       "@/repositories/emailConfirmationTokenRepository"
     );
 
+    const originalFetch = globalThis.fetch;
+    const oldKey = process.env.RESEND_API_KEY;
+    const oldFrom = process.env.EMAIL_FROM;
     const email = `${randomUUID()}@example.test`;
     const senha = "SenhaForte123";
     const user = await userService.createUser({ name: "Teste confirmação", email, password: senha }, null);
@@ -43,7 +46,7 @@ it(
       );
 
       const token = randomUUID();
-      await emailConfirmationTokenRepository.replaceForUser({
+      await emailConfirmationTokenRepository.createForUser({
         userId: user.id,
         tokenHash: hashTokenConfirmacao(token),
         expiresAt: new Date(Date.now() + 60_000),
@@ -53,7 +56,31 @@ it(
       assert.equal(stored?.tokenHash, hashTokenConfirmacao(token));
       assert.notEqual(stored?.tokenHash, token);
 
+      delete process.env.RESEND_API_KEY;
+      delete process.env.EMAIL_FROM;
+      assert.equal(emailConfirmationService.configurado(), false);
+      assert.equal(await emailConfirmationService.solicitarParaUsuario(user, "https://example.test"), false);
+      process.env.RESEND_API_KEY = "fake-test-only";
+      process.env.EMAIL_FROM = "test@example.test";
+      assert.equal(emailConfirmationService.configurado(), true);
+
+      // Both provider and transport failures must preserve the old valid link.
+      globalThis.fetch = async () => new Response(null, { status: 503 });
+      assert.equal(await emailConfirmationService.solicitarParaUsuario(user, "https://example.test"), false);
+      assert.equal(await prisma.emailConfirmationToken.count({ where: { userId: user.id } }), 1);
+      assert.ok(await prisma.emailConfirmationToken.findUnique({ where: { tokenHash: hashTokenConfirmacao(token) } }));
+      globalThis.fetch = async () => { throw new Error("Simulated mail timeout"); };
+      assert.equal(await emailConfirmationService.solicitarParaUsuario(user, "https://example.test"), false);
+      assert.equal(await prisma.emailConfirmationToken.count({ where: { userId: user.id } }), 1);
+      assert.equal(await emailConfirmationService.reenviar(email, "https://example.test"), true);
+      assert.equal(await emailConfirmationService.reenviar("unknown@example.test", "https://example.test"), true);
+
+      globalThis.fetch = async () => new Response("{}", { status: 200 });
+      assert.equal(await emailConfirmationService.solicitarParaUsuario(user, "https://example.test"), true);
+      assert.equal(await prisma.emailConfirmationToken.count({ where: { userId: user.id } }), 2);
+      // Either delivered link works; confirming invalidates all sibling tokens.
       await emailConfirmationService.confirmar(token, "127.0.0.1");
+      assert.equal(await prisma.emailConfirmationToken.count({ where: { userId: user.id } }), 0);
       const confirmado = await prisma.user.findUnique({ where: { id: user.id } });
       assert.ok(confirmado?.emailVerifiedAt);
       assert.equal(
@@ -67,6 +94,9 @@ it(
       const login = await authService.login(email, senha, {});
       assert.equal(login.requerTotp, false);
     } finally {
+      globalThis.fetch = originalFetch;
+      if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;
+      if (oldFrom === undefined) delete process.env.EMAIL_FROM; else process.env.EMAIL_FROM = oldFrom;
       await prisma.auditLog.deleteMany({ where: { userId: user.id } });
       await prisma.user.deleteMany({ where: { id: user.id } });
       await prisma.$disconnect();
