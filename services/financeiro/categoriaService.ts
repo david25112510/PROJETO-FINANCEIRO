@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { categoriaRepository } from "@/repositories/categoriaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
+import { prisma } from "@/lib/prisma";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 
 const CORES_PADRAO = ["#2c4a86", "#17a95a", "#d69b13", "#d13c3c", "#626c78", "#7f95c4"] as const;
@@ -33,16 +33,14 @@ export const categoriaService = {
       throw new ConflictError("Já existe uma categoria com este nome para este tipo.", "CATEGORIA_DUPLICADA");
     }
 
-    const categoria = await categoriaRepository.create({ userId, ...dados });
-
-    await auditLogRepository.create({
-      userId,
-      action: "CREATE",
-      entity: "Categoria",
-      entityId: categoria.id,
+    // Mutação e auditoria na mesma transação (item 5 dos críticos).
+    return prisma.$transaction(async (tx) => {
+      const categoria = await tx.categoria.create({ data: { userId, ...dados } });
+      await tx.auditLog.create({
+        data: { userId, action: "CREATE", entity: "Categoria", entityId: categoria.id },
+      });
+      return categoria;
     });
-
-    return categoria;
   },
 
   async atualizar(id: string, userId: string, input: AtualizarCategoriaDto) {
@@ -58,29 +56,26 @@ export const categoriaService = {
       }
     }
 
-    const atualizada = await categoriaRepository.update(id, userId, dados);
-
-    await auditLogRepository.create({
-      userId,
-      action: "UPDATE",
-      entity: "Categoria",
-      entityId: id,
+    return prisma.$transaction(async (tx) => {
+      const atualizada = await tx.categoria.update({ where: { id }, data: dados });
+      await tx.auditLog.create({
+        data: { userId, action: "UPDATE", entity: "Categoria", entityId: id },
+      });
+      return atualizada;
     });
-
-    return atualizada;
   },
 
   async excluir(id: string, userId: string) {
     const existente = await categoriaRepository.findById(id, userId);
     if (!existente) throw new NotFoundError("Categoria não encontrada.");
 
-    await categoriaRepository.delete(id, userId);
-
-    await auditLogRepository.create({
-      userId,
-      action: "DELETE",
-      entity: "Categoria",
-      entityId: id,
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.categoria.deleteMany({ where: { id, userId } });
+      if (count > 0) {
+        await tx.auditLog.create({
+          data: { userId, action: "DELETE", entity: "Categoria", entityId: id },
+        });
+      }
     });
   },
 };

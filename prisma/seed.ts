@@ -23,7 +23,7 @@ async function main() {
     return;
   }
 
-  await userService.createUser({ name, email, password });
+  await userService.createUser({ name, email, password }, null, { emailVerificado: true });
   logger.info({ email }, "seed_usuario_criado");
 }
 

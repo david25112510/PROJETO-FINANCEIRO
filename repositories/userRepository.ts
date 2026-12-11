@@ -54,6 +54,25 @@ export const userRepository = {
     });
   },
 
+  async registrarFalhaLogin(id: string, maxFalhas: number, duracaoBloqueioMs: number, ipAddress?: string | null): Promise<void> {
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${id} FOR UPDATE`;
+      const atualizado = await tx.user.update({
+        where: { id },
+        data: { falhasLoginConsecutivas: { increment: 1 } },
+      });
+      if (atualizado.falhasLoginConsecutivas >= maxFalhas) {
+        await tx.user.update({ where: { id }, data: { bloqueadoAte: new Date(Date.now() + duracaoBloqueioMs) } });
+        await tx.auditLog.create({
+          data: { userId: id, action: "CONTA_BLOQUEADA", entity: "User", entityId: id, metadata: { falhas: atualizado.falhasLoginConsecutivas }, ipAddress },
+        });
+      }
+      await tx.auditLog.create({
+        data: { userId: id, action: "LOGIN_FALHOU", entity: "User", entityId: id, ipAddress },
+      });
+    });
+  },
+
   async count(): Promise<number> {
     return prisma.user.count();
   },
@@ -92,6 +111,7 @@ export const userRepository = {
       const changed = await tx.user.updateMany({ where: { id, totpAtivado: false, totpSecret }, data: { totpAtivado: true, codigosBackup: codigosBackup.map(c => hashBackup(id, c)) } });
       if (changed.count !== 1) throw new ValidationError("A configuração de 2FA mudou. Inicie novamente.");
       await tx.loginPendente.deleteMany({ where: { userId: id } });
+      await tx.auditLog.create({ data: { userId: id, action: "TOTP_ATIVADO", entity: "User", entityId: id } });
       return tx.user.findUniqueOrThrow({ where: { id } });
     });
   },
@@ -103,6 +123,7 @@ export const userRepository = {
       if (!atual || atual.passwordHash !== expectedHash) throw new ValidationError("Credenciais alteradas. Faça login novamente.");
       const user = await tx.user.update({ where: { id }, data: { totpSecret: null, totpAtivado: false, codigosBackup: [], ultimoTotpStep: null } });
       await tx.loginPendente.deleteMany({ where: { userId: id } });
+      await tx.auditLog.create({ data: { userId: id, action: "TOTP_DESATIVADO", entity: "User", entityId: id } });
       return user;
     });
   },
