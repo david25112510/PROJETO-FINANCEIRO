@@ -1,4 +1,5 @@
 import {
+  IconCalendario,
   IconCartoes,
   IconDashboard,
   IconDespesas,
@@ -25,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Receitas", href: "/receitas", icon: IconReceitas, disponivel: true },
   { label: "Despesas", href: "/despesas", icon: IconDespesas, disponivel: true },
   { label: "Despesas fixas", href: "/despesas-fixas", icon: IconDespesas, disponivel: true },
+  { label: "Calendário de vencimentos", href: "/calendario", icon: IconCalendario, disponivel: true },
   { label: "Cartões", href: "/cartoes", icon: IconCartoes, disponivel: true },
   { label: "Dívidas", href: "/dividas", icon: IconDividas, disponivel: true },
   { label: "Financiamentos", href: "/financiamentos", icon: IconFinanciamentos, disponivel: true },
@@ -36,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_GROUPS = [
-  { label: "Dia a dia", paths: ["/dashboard", "/receitas", "/despesas", "/despesas-fixas", "/cartoes"] },
+  { label: "Dia a dia", paths: ["/dashboard", "/calendario", "/receitas", "/despesas", "/despesas-fixas", "/cartoes"] },
   { label: "Planejamento", paths: ["/organizacao-financeira", "/metas", "/dividas", "/financiamentos"] },
   { label: "Análises e ferramentas", paths: ["/relatorios", "/inteligencia", "/importacao", "/whatsapp"] },
 ];
