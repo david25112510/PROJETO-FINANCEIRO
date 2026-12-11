@@ -46,6 +46,7 @@ model User {
   ultimoTotpStep Int?
 
   sessions                 Session[]
+  apiTokens                ApiToken[]
   passwordResetTokens     PasswordResetToken[]
   layoutPreferences        LayoutPreference[]
   auditLogs                AuditLog[]
@@ -97,6 +98,25 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+/// Token pessoal de API para o agente lançar despesas/receitas em nome do
+/// usuário. Apenas o hash SHA-256 é persistido; o texto puro é mostrado uma
+/// única vez na criação. Escopo limitado às rotas de lançamento/consulta —
+/// gestão de conta e de tokens continua exigindo sessão.
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome        String
+  tokenHash   String    @unique
+  prefixo     String
+  ultimoUsoEm DateTime?
+  revogadoEm  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@map("api_tokens")
 }
 
 /// Token de uso único para redefinição de senha. Apenas o hash do token é persistido.
