@@ -47,7 +47,9 @@ function CardEstrategia({
   const rotulo = ROTULOS[resultado.estrategia];
   const descricao = [
     rotulo.explicacao,
-    `Juros totais: ${formatarMoeda(resultado.totalJuros)} · Total pago: ${formatarMoeda(resultado.totalPago)}`,
+    resultado.totalJuros !== null && resultado.totalPago !== null
+      ? `Juros totais: ${formatarMoeda(resultado.totalJuros)} · Total pago: ${formatarMoeda(resultado.totalPago)}`
+      : "Pagando só a parcela mínima, alguma dívida não quita: a parcela não cobre nem os juros do mês e o saldo cresce. Confira a taxa cadastrada dessa dívida.",
     economiaVsMinimo !== null && economiaVsMinimo > 0
       ? `Economiza ${formatarMoeda(economiaVsMinimo)} de juros vs. só o mínimo.`
       : null,
@@ -215,6 +217,11 @@ export function SimuladorQuitacaoPage() {
                               {formatarMoeda(divida.parcelaMinima)}
                               {divida.minimoEstimado ? (
                                 <span className="block text-xs text-graphite-500">estimada</span>
+                              ) : null}
+                              {divida.parcelaMenorQueJuros ? (
+                                <span className="block text-xs font-medium text-danger-600">
+                                  menor que os juros do mês
+                                </span>
                               ) : null}
                             </td>
                             <td className="px-4 py-3 capitalize">{rotuloMes(divida.dataQuitacao)}</td>
