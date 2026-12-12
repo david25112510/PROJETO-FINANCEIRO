@@ -77,7 +77,6 @@ export function CalendarioPage() {
 
   useEffect(() => {
     let ativo = true;
-    setEstado("carregando");
     fetch(`/api/v1/calendario?mes=${mes}`)
       .then(async (res) => {
         const body: ApiResponse<CalendarioMes> = await res.json();
@@ -89,6 +88,8 @@ export function CalendarioPage() {
       .catch(() => { if (ativo) setEstado("erro"); });
     return () => { ativo = false; };
   }, [mes]);
+
+  const trocarMes = (novoMes: string) => { setEstado("carregando"); setMes(novoMes); };
 
   const porDia = useMemo(() => {
     const grupos = new Map<string, ItemVencimento[]>();
@@ -113,11 +114,11 @@ export function CalendarioPage() {
       </header>
 
       <div className="flex flex-wrap items-end gap-3">
-        <Button variant="secondary" onClick={() => setMes(deslocarMes(mes, -1))}>← Mês anterior</Button>
+        <Button variant="secondary" onClick={() => trocarMes(deslocarMes(mes, -1))}>← Mês anterior</Button>
         <FormField label="Mês de referência" type="month" value={mes}
-          onChange={(e) => { if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMes(e.target.value); }} />
-        <Button variant="secondary" onClick={() => setMes(deslocarMes(mes, 1))}>Próximo mês →</Button>
-        <Button variant="secondary" onClick={() => setMes(hojeBrasil().slice(0, 7))}>Mês atual</Button>
+          onChange={(e) => { if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(e.target.value)) trocarMes(e.target.value); }} />
+        <Button variant="secondary" onClick={() => trocarMes(deslocarMes(mes, 1))}>Próximo mês →</Button>
+        <Button variant="secondary" onClick={() => trocarMes(hojeBrasil().slice(0, 7))}>Mês atual</Button>
       </div>
 
       {estado === "carregando" && <p className="text-sm text-graphite-500">Carregando vencimentos…</p>}
