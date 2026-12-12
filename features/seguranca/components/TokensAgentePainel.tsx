@@ -75,7 +75,7 @@ export function TokensAgentePainel() {
       <h2 className="text-sm font-semibold text-graphite-700">Tokens de acesso (agente)</h2>
       <p className="mt-1 text-xs text-graphite-400">
         Permitem que seu agente lance despesas e receitas por você e consulte dívidas,
-        financiamentos, o dashboard e o calendário de vencimentos. O token nunca acessa sua senha ou configurações da conta,
+        financiamentos, o dashboard, o calendário de vencimentos e a simulação de quitação de dívidas. O token nunca acessa sua senha ou configurações da conta,
         nem cria, edita ou paga dívidas.
       </p>
 
