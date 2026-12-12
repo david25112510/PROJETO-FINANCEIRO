@@ -56,6 +56,18 @@ export function IconFinanciamentos({ className = "" }: IconProps) {
   );
 }
 
+export function IconCalendario({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" strokeLinecap="round" />
+      <circle cx="8.5" cy="14.5" r="0.8" fill="currentColor" />
+      <circle cx="12" cy="14.5" r="0.8" fill="currentColor" />
+      <circle cx="15.5" cy="14.5" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconMetas({ className = "" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
