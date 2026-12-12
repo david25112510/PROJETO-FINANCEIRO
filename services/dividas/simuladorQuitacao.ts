@@ -51,16 +51,22 @@ export type ResultadoDivida = {
   mesQuitacao: number | null;
   /** "YYYY-MM" da quitação, a partir do mês de referência. */
   dataQuitacao: string | null;
-  jurosPagos: number;
-  totalPago: number;
+  /** null quando a dívida não quita no teto: somar juros de 600 meses
+   *  de saldo crescente produziria um número absurdo e sem sentido. */
+  jurosPagos: number | null;
+  totalPago: number | null;
+  /** true quando a parcela mínima não cobre nem os juros do primeiro mês:
+   *  pagando só ela, o saldo cresce em vez de cair. */
+  parcelaMenorQueJuros: boolean;
 };
 
 export type ResultadoEstrategia = {
   estrategia: EstrategiaQuitacao;
   mesesAteLivre: number | null;
   dataLivre: string | null;
-  totalJuros: number;
-  totalPago: number;
+  /** null quando alguma dívida não quita no teto de meses. */
+  totalJuros: number | null;
+  totalPago: number | null;
   /** Ids na ordem em que as dívidas quitam. */
   ordemQuitacao: string[];
   dividas: ResultadoDivida[];
@@ -79,10 +85,11 @@ export type ComparativoQuitacao = {
   usaMinimoEstimado: boolean;
   estrategias: Record<EstrategiaQuitacao, ResultadoEstrategia>;
   /** Juros economizados (positivo = economiza) entre estratégias. */
+  /** null quando alguma das estratégias comparadas não quita no teto. */
   economiaJuros: {
-    avalancheVsMinimo: number;
-    bolaDeNeveVsMinimo: number;
-    avalancheVsBolaDeNeve: number;
+    avalancheVsMinimo: number | null;
+    bolaDeNeveVsMinimo: number | null;
+    avalancheVsBolaDeNeve: number | null;
   };
 };
 
@@ -199,8 +206,11 @@ function simularEstrategia(
     minimoEstimado: estado.minimoEstimado,
     mesQuitacao: estado.mesQuitacao,
     dataQuitacao: estado.mesQuitacao === null ? null : somarMeses(referencia, estado.mesQuitacao),
-    jurosPagos: paraReais(estado.jurosPagosCent),
-    totalPago: paraReais(estado.totalPagoCent),
+    jurosPagos: estado.mesQuitacao === null ? null : paraReais(estado.jurosPagosCent),
+    totalPago: estado.mesQuitacao === null ? null : paraReais(estado.totalPagoCent),
+    parcelaMenorQueJuros:
+      estado.parcelaMinimaPrimeiroMesCent <
+      Math.round((paraCentavos(estado.entrada.saldo) * estado.entrada.taxaMensal) / 100),
   }));
 
   const todasQuitadas = resultados.every((r) => r.mesQuitacao !== null);
@@ -212,8 +222,12 @@ function simularEstrategia(
     estrategia,
     mesesAteLivre,
     dataLivre: mesesAteLivre === null ? null : somarMeses(referencia, mesesAteLivre),
-    totalJuros: paraReais(estados.reduce((soma, e) => soma + e.jurosPagosCent, 0)),
-    totalPago: paraReais(estados.reduce((soma, e) => soma + e.totalPagoCent, 0)),
+    totalJuros: todasQuitadas
+      ? paraReais(estados.reduce((soma, e) => soma + e.jurosPagosCent, 0))
+      : null,
+    totalPago: todasQuitadas
+      ? paraReais(estados.reduce((soma, e) => soma + e.totalPagoCent, 0))
+      : null,
     ordemQuitacao: [...resultados]
       .filter((r) => r.mesQuitacao !== null)
       .sort((a, b) => (a.mesQuitacao ?? 0) - (b.mesQuitacao ?? 0))
@@ -250,9 +264,18 @@ export function simularQuitacao(
     usaMinimoEstimado: ativas.some((d) => !d.valorParcela),
     estrategias: { AVALANCHE: avalanche, BOLA_DE_NEVE: bolaDeNeve, SO_MINIMO: soMinimo },
     economiaJuros: {
-      avalancheVsMinimo: paraReais(paraCentavos(soMinimo.totalJuros - avalanche.totalJuros)),
-      bolaDeNeveVsMinimo: paraReais(paraCentavos(soMinimo.totalJuros - bolaDeNeve.totalJuros)),
-      avalancheVsBolaDeNeve: paraReais(paraCentavos(bolaDeNeve.totalJuros - avalanche.totalJuros)),
+      avalancheVsMinimo:
+        soMinimo.totalJuros === null || avalanche.totalJuros === null
+          ? null
+          : paraReais(paraCentavos(soMinimo.totalJuros - avalanche.totalJuros)),
+      bolaDeNeveVsMinimo:
+        soMinimo.totalJuros === null || bolaDeNeve.totalJuros === null
+          ? null
+          : paraReais(paraCentavos(soMinimo.totalJuros - bolaDeNeve.totalJuros)),
+      avalancheVsBolaDeNeve:
+        bolaDeNeve.totalJuros === null || avalanche.totalJuros === null
+          ? null
+          : paraReais(paraCentavos(bolaDeNeve.totalJuros - avalanche.totalJuros)),
     },
   };
 }

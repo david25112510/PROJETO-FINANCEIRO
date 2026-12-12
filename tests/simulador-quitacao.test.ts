@@ -29,8 +29,8 @@ it("avalanche ataca a maior taxa primeiro e bola de neve o menor saldo", () => {
   assert.equal(r.estrategias.BOLA_DE_NEVE.ordemQuitacao[0], "pequena");
   // Na avalanche a cara recebe o extra; mesmo assim a pequena pode quitar
   // antes pelo tamanho — o que importa é pagar menos juros no total.
-  assert.ok(r.estrategias.AVALANCHE.totalJuros < r.estrategias.BOLA_DE_NEVE.totalJuros);
-  assert.ok(r.economiaJuros.avalancheVsBolaDeNeve > 0);
+  assert.ok((r.estrategias.AVALANCHE.totalJuros ?? Infinity) < (r.estrategias.BOLA_DE_NEVE.totalJuros ?? Infinity));
+  assert.ok((r.economiaJuros.avalancheVsBolaDeNeve ?? 0) > 0);
 });
 
 it("avalanche quita a dívida cara antes quando os saldos são parecidos", () => {
@@ -65,8 +65,8 @@ it("parcela de dívida quitada soma ao extra dos meses seguintes", () => {
 it("só o mínimo paga mais juros que as estratégias com extra", () => {
   const dividas = [divida({ id: "a", saldo: 10000, taxaMensal: 3, valorParcela: 400 })];
   const r = simularQuitacao(dividas, 600, REF);
-  assert.ok(r.estrategias.SO_MINIMO.totalJuros > r.estrategias.AVALANCHE.totalJuros);
-  assert.ok(r.economiaJuros.avalancheVsMinimo > 0);
+  assert.ok((r.estrategias.SO_MINIMO.totalJuros ?? Infinity) > (r.estrategias.AVALANCHE.totalJuros ?? Infinity));
+  assert.ok((r.economiaJuros.avalancheVsMinimo ?? 0) > 0);
   assert.ok(
     (r.estrategias.AVALANCHE.mesesAteLivre ?? Infinity) <
       (r.estrategias.SO_MINIMO.mesesAteLivre ?? Infinity),
@@ -121,4 +121,16 @@ it("data de quitação avança a partir do mês de referência", () => {
   assert.equal(r.estrategias.AVALANCHE.dividas[0].mesQuitacao, 1);
   assert.equal(r.estrategias.AVALANCHE.dividas[0].dataQuitacao, "2027-01");
   assert.equal(r.estrategias.AVALANCHE.dataLivre, "2027-01");
+});
+
+it("parcela menor que os juros: só mínimo não quita e juros voltam null", () => {
+  const dividas = [divida({ id: "a", saldo: 16637.95, taxaMensal: 2.99, valorParcela: 475.37 })];
+  const r = simularQuitacao(dividas, 1200, REF);
+  assert.equal(r.estrategias.SO_MINIMO.dataLivre, null);
+  assert.equal(r.estrategias.SO_MINIMO.totalJuros, null);
+  assert.equal(r.estrategias.SO_MINIMO.totalPago, null);
+  assert.equal(r.estrategias.SO_MINIMO.dividas[0].jurosPagos, null);
+  assert.equal(r.estrategias.SO_MINIMO.dividas[0].parcelaMenorQueJuros, true);
+  assert.equal(r.economiaJuros.avalancheVsMinimo, null);
+  assert.notEqual(r.estrategias.AVALANCHE.dataLivre, null);
 });
