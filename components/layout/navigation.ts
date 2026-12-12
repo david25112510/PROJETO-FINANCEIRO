@@ -10,6 +10,7 @@ import {
   IconMetas,
   IconReceitas,
   IconRelatorios,
+  IconSimulador,
   IconWhatsapp,
 } from "@/components/ui/icons";
 
@@ -29,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Calendário de vencimentos", href: "/calendario", icon: IconCalendario, disponivel: true },
   { label: "Cartões", href: "/cartoes", icon: IconCartoes, disponivel: true },
   { label: "Dívidas", href: "/dividas", icon: IconDividas, disponivel: true },
+  { label: "Simulador de quitação", href: "/simulador", icon: IconSimulador, disponivel: true },
   { label: "Financiamentos", href: "/financiamentos", icon: IconFinanciamentos, disponivel: true },
   { label: "Metas", href: "/metas", icon: IconMetas, disponivel: true },
   { label: "Relatórios", href: "/relatorios", icon: IconRelatorios, disponivel: true },
@@ -39,6 +41,6 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const NAV_GROUPS = [
   { label: "Dia a dia", paths: ["/dashboard", "/calendario", "/receitas", "/despesas", "/despesas-fixas", "/cartoes"] },
-  { label: "Planejamento", paths: ["/organizacao-financeira", "/metas", "/dividas", "/financiamentos"] },
+  { label: "Planejamento", paths: ["/organizacao-financeira", "/metas", "/dividas", "/simulador", "/financiamentos"] },
   { label: "Análises e ferramentas", paths: ["/relatorios", "/inteligencia", "/importacao", "/whatsapp"] },
 ];

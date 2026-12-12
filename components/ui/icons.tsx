@@ -68,6 +68,15 @@ export function IconCalendario({ className = "" }: IconProps) {
   );
 }
 
+export function IconSimulador({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <path d="M4 4v16h16" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 15l4-5 3 3 5-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function IconMetas({ className = "" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
