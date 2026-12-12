@@ -33,7 +33,7 @@ const iso = (data: Date) => data.toISOString().slice(0, 10);
  * financiamento, despesas futuras já lançadas. Dívidas com valorParcela
  * não têm dia de vencimento no cadastro e vão para `semData`.
  */
-async function coletarItens(userId: string, inicio: string, fim: string, hoje: string) {
+export async function coletarItens(userId: string, inicio: string, fim: string, hoje: string) {
   const competencias = competenciasDaJanela(inicio, fim);
   const [fixas, faturas, financiamentos, despesasFuturas, dividas] = await Promise.all([
     prisma.despesaFixa.findMany({

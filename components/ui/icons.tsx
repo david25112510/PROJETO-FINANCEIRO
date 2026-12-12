@@ -77,6 +77,16 @@ export function IconSimulador({ className = "" }: IconProps) {
   );
 }
 
+export function IconPossoGastar({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 10h16" strokeLinecap="round" />
+      <circle cx="16.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function IconMetas({ className = "" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
