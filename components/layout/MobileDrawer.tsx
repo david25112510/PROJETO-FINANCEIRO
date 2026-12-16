@@ -19,10 +19,10 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, [onClose]);
   return <dialog ref={dialog} id="mobile-menu" aria-label="Todas as páginas" className="navigation-dialog" onClose={onClose} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="flex h-full flex-col bg-[#fcfbfe] text-[#433553]">
-      <div className="flex h-18 shrink-0 items-center justify-between border-b border-[#eeeaf3] px-5">
+    <div className="flex h-full flex-col bg-[#0a111c] text-[#e9f0f8]">
+      <div className="flex h-18 shrink-0 items-center justify-between border-b border-[#1b2a3f] px-5">
         <span className="text-base font-semibold">Todas as páginas</span>
-        <button type="button" onClick={onClose} aria-label="Fechar menu" className="flex size-11 items-center justify-center rounded-xl text-graphite-600 hover:bg-[#eee7f8]"><IconClose className="size-5" /></button>
+        <button type="button" onClick={onClose} aria-label="Fechar menu" className="flex size-11 items-center justify-center rounded-xl text-graphite-600 hover:bg-[#0b2a3a]"><IconClose className="size-5" /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"><NavList onNavigate={onClose} /></div>
     </div>

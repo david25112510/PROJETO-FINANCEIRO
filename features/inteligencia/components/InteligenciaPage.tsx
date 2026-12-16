@@ -42,7 +42,7 @@ export function InteligenciaPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-6">
-      <section className="tech-noise relative overflow-hidden rounded-3xl border border-white/10 bg-[linear-gradient(135deg,#06101d_0%,#101d3a_55%,#192d59_100%)] px-5 py-7 text-white shadow-[0_34px_80px_-40px_rgba(7,16,29,.95)] sm:px-8 sm:py-9">
+      <section className="tech-noise relative overflow-hidden rounded-3xl border border-white/10 bg-[linear-gradient(135deg,#06101d_0%,#0a1f33_55%,#0b2f42_100%)] px-5 py-7 text-white shadow-[0_34px_80px_-40px_rgba(7,16,29,.95)] sm:px-8 sm:py-9">
         <div className="absolute -right-20 -top-24 size-72 rounded-full bg-aqua-500/20 blur-3xl" />
         <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_300px]">
           <div className="max-w-3xl">
@@ -54,12 +54,12 @@ export function InteligenciaPage() {
           </div>
           </div>
           <div className="float-soft relative mx-auto hidden size-56 [perspective:800px] lg:block" aria-hidden="true">
-            <div className="absolute inset-2 rounded-full border border-aqua-500/30 shadow-[0_0_55px_rgba(21,154,156,.22)] [transform:rotateX(68deg)_rotateZ(-12deg)]" />
-            <div className="absolute inset-8 rounded-full border-2 border-violet-400/30 [transform:rotateX(58deg)_rotateZ(42deg)]" />
+            <div className="absolute inset-2 rounded-full border border-aqua-500/30 shadow-[0_0_55px_rgba(6,182,212,.22)] [transform:rotateX(68deg)_rotateZ(-12deg)]" />
+            <div className="absolute inset-8 rounded-full border-2 border-aqua-400/30 [transform:rotateX(58deg)_rotateZ(42deg)]" />
             <div className="absolute inset-14 rounded-full border border-white/25 [transform:rotateY(64deg)_rotateZ(24deg)]" />
-            <div className="absolute inset-[4.5rem] rounded-3xl border border-aqua-300/50 bg-gradient-to-br from-aqua-500/70 to-violet-500/50 shadow-[0_0_45px_rgba(21,154,156,.65)] [transform:rotateX(18deg)_rotateY(-24deg)_rotateZ(45deg)]" />
+            <div className="absolute inset-[4.5rem] rounded-3xl border border-aqua-300/50 bg-gradient-to-br from-aqua-500/70 to-navy-600/50 shadow-[0_0_45px_rgba(6,182,212,.65)] [transform:rotateX(18deg)_rotateY(-24deg)_rotateZ(45deg)]" />
             <div className="absolute left-5 top-20 size-2 rounded-full bg-aqua-300 shadow-[0_0_14px_#66ffff]" />
-            <div className="absolute bottom-12 right-7 size-2 rounded-full bg-violet-300 shadow-[0_0_14px_#a78bfa]" />
+            <div className="absolute bottom-12 right-7 size-2 rounded-full bg-aqua-300 shadow-[0_0_14px_#22d3ee]" />
           </div>
         </div>
       </section>
@@ -84,7 +84,7 @@ export function InteligenciaPage() {
           <IntelligenceSummary score={score} insights={insights} />
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,.65fr)]">
             <ScoreSaudeCard score={score} />
-            <section className="depth-card rounded-3xl border border-white/80 bg-white/90 p-5 backdrop-blur sm:p-6">
+            <section className="depth-card rounded-3xl border border-graphite-200 bg-surface/90 p-5 backdrop-blur sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-graphite-400">Monitoramento</p>

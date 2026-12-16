@@ -30,7 +30,7 @@ export function PossoGastarResumo() {
   return (
     <section
       aria-label="Posso gastar"
-      className={`rounded-2xl border p-5 ${negativo ? "border-danger-500 bg-danger-50" : "border-[#d8eadf] bg-[#eff8f2]"}`}
+      className={`rounded-2xl border p-5 ${negativo ? "border-danger-500 bg-danger-50" : "border-[#14532d] bg-[#0a231a]"}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">

@@ -93,7 +93,7 @@ export function TokensAgentePainel() {
             <button
               type="button"
               onClick={handleCopiar}
-              className="shrink-0 rounded-lg bg-graphite-900 px-3 py-2 text-sm font-medium text-white hover:bg-graphite-700"
+              className="shrink-0 rounded-lg bg-navy-600 px-3 py-2 text-sm font-medium text-white hover:bg-[#0e7490]"
             >
               {copiado ? "Copiado" : "Copiar"}
             </button>
@@ -121,7 +121,7 @@ export function TokensAgentePainel() {
           type="button"
           onClick={handleCriar}
           disabled={nome.trim().length < 2 || criando}
-          className="shrink-0 rounded-lg bg-graphite-900 px-3 py-2 text-sm font-medium text-white hover:bg-graphite-700 disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-navy-600 px-3 py-2 text-sm font-medium text-white hover:bg-[#0e7490] disabled:opacity-50"
         >
           {criando ? "Gerando..." : "Gerar token"}
         </button>

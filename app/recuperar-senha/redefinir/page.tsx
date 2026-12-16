@@ -18,7 +18,7 @@ export default function RedefinirSenhaPage() {
           <p className="mt-1 text-sm text-graphite-500">Escolha uma senha nova para sua conta.</p>
         </div>
 
-        <div className="rounded-xl border border-graphite-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-xl border border-graphite-200 bg-surface p-6 shadow-sm sm:p-8">
           <div className="mb-6">
             <p className="text-sm font-medium text-aqua-600">Acesso à conta</p>
             <h2 className="mt-1 text-xl font-semibold text-graphite-900">Redefinir senha</h2>

@@ -68,14 +68,14 @@ export function IndicadoresGrid() {
       />
     </div>
     {estado === "sucesso" && dados && <SaudeFinanceiraChart dados={dados.saudeFinanceira} />}
-    {estado === "sucesso" && dados && <section className="rounded-3xl border border-[#eee3cf] bg-[#fff9ed] p-5 text-[#51432b] sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Suas contas do mês</h2><p className="mt-1 text-sm text-[#7b6e59]">Planejamento do mês · só desconta do saldo ao registrar o pagamento.</p></div><Link href="/despesas-fixas" className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-navy-900">Ver contas →</Link></div>
+    {estado === "sucesso" && dados && <section className="rounded-3xl border border-[#4a3a1a] bg-[#241a0c] p-5 text-[#e8dcc0] sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Suas contas do mês</h2><p className="mt-1 text-sm text-[#d6c39a]">Planejamento do mês · só desconta do saldo ao registrar o pagamento.</p></div><Link href="/despesas-fixas" className="rounded-xl border border-graphite-200 bg-surface px-4 py-2 text-sm font-semibold text-aqua-600">Ver contas →</Link></div>
       <dl className="mt-5 grid gap-4 sm:grid-cols-3">
-        <div><dt className="text-xs text-[#7b6e59]">Total previsto</dt><dd className="mt-1 text-2xl font-semibold">{formatarMoeda(dados.despesasFixas.previsto)}</dd></div>
-        <div><dt className="text-xs text-[#7b6e59]">Já pago</dt><dd className="mt-1 text-2xl font-semibold text-[#26785d]">{formatarMoeda(dados.despesasFixas.pago)}</dd></div>
-        <div><dt className="text-xs text-[#7b6e59]">Ainda previsto a pagar</dt><dd className="mt-1 text-2xl font-semibold text-[#9a631c]">{formatarMoeda(dados.despesasFixas.pendente)}</dd></div>
+        <div><dt className="text-xs text-[#d6c39a]">Total previsto</dt><dd className="mt-1 text-2xl font-semibold">{formatarMoeda(dados.despesasFixas.previsto)}</dd></div>
+        <div><dt className="text-xs text-[#d6c39a]">Já pago</dt><dd className="mt-1 text-2xl font-semibold text-[#34d399]">{formatarMoeda(dados.despesasFixas.pago)}</dd></div>
+        <div><dt className="text-xs text-[#d6c39a]">Ainda previsto a pagar</dt><dd className="mt-1 text-2xl font-semibold text-[#fbbf24]">{formatarMoeda(dados.despesasFixas.pendente)}</dd></div>
       </dl>
-      <p className="mt-4 border-t border-[#eee3cf] pt-3 text-xs text-[#7b6e59]">{dados.despesasFixas.quantidade ? `${dados.despesasFixas.atrasadas} conta(s) atrasada(s). Saldo após as fixas pendentes: ${formatarMoeda(dados.saldoAtual - dados.despesasFixas.pendente)}.` : "Cadastre aluguel, internet, serviços e assinaturas para começar a previsão."}</p>
+      <p className="mt-4 border-t border-[#4a3a1a] pt-3 text-xs text-[#d6c39a]">{dados.despesasFixas.quantidade ? `${dados.despesasFixas.atrasadas} conta(s) atrasada(s). Saldo após as fixas pendentes: ${formatarMoeda(dados.saldoAtual - dados.despesasFixas.pendente)}.` : "Cadastre aluguel, internet, serviços e assinaturas para começar a previsão."}</p>
     </section>}
     {estado === "carregando" && <div aria-label="Carregando saúde financeira" className="h-80 animate-pulse rounded-xl bg-graphite-50" />}
     {estado === "erro" && <p role="alert" className="text-sm text-danger-600">Não foi possível carregar o gráfico de saúde financeira. Atualize a página para tentar novamente.</p>}

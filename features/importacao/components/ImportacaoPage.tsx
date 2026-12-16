@@ -102,7 +102,7 @@ export function ImportacaoPage() {
             accept=".ofx,.csv"
             onChange={handleArquivoSelecionado}
             disabled={enviando}
-            className="text-sm text-graphite-600 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-700 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-navy-800"
+            className="text-sm text-graphite-600 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-600 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-[#0e7490]"
           />
           {enviando && <span className="text-sm text-graphite-500">Importando...</span>}
         </div>
