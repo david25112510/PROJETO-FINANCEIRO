@@ -56,7 +56,7 @@ export function SimuladorPanel() {
   }
 
   return (
-    <section className="depth-card flex flex-col gap-6 rounded-3xl border border-white/80 bg-white/90 p-4 backdrop-blur sm:p-6">
+    <section className="depth-card flex flex-col gap-6 rounded-3xl border border-graphite-200 bg-surface/90 p-4 backdrop-blur sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
         <p className="text-xs font-medium uppercase tracking-wide text-aqua-600">Planejamento</p>
@@ -74,7 +74,7 @@ export function SimuladorPanel() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-5 rounded-2xl border border-navy-100/60 bg-[linear-gradient(145deg,#f7fafc,#eef5f8)] p-4 shadow-inner sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 rounded-2xl border border-graphite-200 bg-[linear-gradient(145deg,#0d1521,#0a111c)] p-4 shadow-inner sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
         <div>
           <div className="mb-1 flex items-center justify-between text-sm">
             <label htmlFor="sim-receitas" className="font-medium text-graphite-700">
@@ -172,7 +172,7 @@ export function SimuladorPanel() {
             </div>
           </div>
           <ProjectionChart pontos={resultado.projecao} />
-          <details className="group rounded-xl border border-graphite-200 bg-white">
+          <details className="group rounded-xl border border-graphite-200 bg-surface">
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-graphite-700 marker:hidden">Ver valores mês a mês <span className="float-right text-graphite-400 transition-transform group-open:rotate-180">⌄</span></summary>
             <div className="border-t border-graphite-100 p-3">
               <DataTable colunas={colunasProjecao} linhas={resultado.projecao} chaveLinha={(p) => String(p.mes)} estado="sucesso" pagina={1} totalPaginas={1} onMudarPagina={() => {}} />

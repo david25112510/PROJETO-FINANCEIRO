@@ -9,11 +9,11 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClasses: Record<Variant, string> = {
-  primary: "bg-gradient-to-r from-ink to-navy-700 text-white shadow-[0_10px_24px_-14px_rgba(11,21,38,.8)] hover:from-navy-900 hover:to-navy-600 focus-visible:outline-aqua-500",
+  primary: "bg-gradient-to-r from-[#0e7490] to-navy-600 text-white shadow-[0_10px_24px_-14px_rgba(6,182,212,.7)] hover:from-navy-600 hover:to-[#0e7490] focus-visible:outline-aqua-400",
   secondary:
-    "bg-white text-graphite-800 border border-graphite-200 shadow-sm hover:bg-graphite-50 focus-visible:outline-aqua-500",
+    "bg-surface text-graphite-800 border border-graphite-200 shadow-sm hover:bg-graphite-50 focus-visible:outline-aqua-500",
   ghost: "bg-transparent text-graphite-600 hover:bg-graphite-100 focus-visible:outline-aqua-500",
-  danger: "bg-danger-500 text-white hover:bg-danger-600 focus-visible:outline-danger-500",
+  danger: "bg-danger-500 text-white hover:bg-[#b91c1c] focus-visible:outline-danger-500",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(

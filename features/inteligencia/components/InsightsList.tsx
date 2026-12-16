@@ -40,7 +40,7 @@ export function InsightsList({ insights }: { insights: InsightDto[] }) {
       {insights.map((insight, i) => (
         <div key={`${insight.tipo}-${i}`} className={`rounded-xl border p-4 ${ESTILO_SEVERIDADE[insight.severidade]}`}>
           <div className="flex items-start gap-3">
-            <span className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold shadow-sm ${COR_TITULO[insight.severidade]}`}>{i + 1}</span>
+            <span className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-bold shadow-sm ${COR_TITULO[insight.severidade]}`}>{i + 1}</span>
             <div className="min-w-0">
               <span className={`text-[11px] font-semibold uppercase tracking-wide ${COR_TITULO[insight.severidade]}`}>{ROTULO[insight.severidade]}</span>
               <p className="mt-0.5 text-sm font-semibold text-graphite-900">{insight.titulo}</p>

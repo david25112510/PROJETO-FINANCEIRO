@@ -15,7 +15,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const pathname = usePathname();
   const current = NAV_ITEMS.find(item => pathname === item.href || pathname.startsWith(item.href + "/"));
   return (
-    <header className="relative z-20 flex h-18 shrink-0 items-center gap-3 border-b border-[#ece7f1] bg-white/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+    <header className="relative z-20 flex h-18 shrink-0 items-center gap-3 border-b border-[#1b2a3f] bg-surface/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={onOpenMenu}
