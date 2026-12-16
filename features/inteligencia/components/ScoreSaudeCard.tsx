@@ -39,7 +39,7 @@ export function ScoreSaudeCard({ score }: { score: ScoreSaudeDto }) {
         {score.componentes.map((componente) => {
           const percentual = Math.round(((componente.pontuacaoMaxima > 0 ? Math.max(0, Math.min(1, componente.pontuacao / componente.pontuacaoMaxima)) : 0)) * 100);
           return (
-            <div key={componente.chave} className="bg-[linear-gradient(145deg,#fff,#0d1521)] p-4 sm:p-5">
+            <div key={componente.chave} className="bg-[linear-gradient(145deg,#111c2b,#0d1521)] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-graphite-800">{componente.nome}</p>
                 <span className="numero-destaque text-xs font-semibold text-navy-600">{componente.pontuacao}/{componente.pontuacaoMaxima}</span>
