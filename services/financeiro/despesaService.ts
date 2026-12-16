@@ -4,7 +4,6 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { despesaRepository } from "@/repositories/despesaRepository";
 import { categoriaRepository } from "@/repositories/categoriaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import type { LancamentoFiltro, Paginacao } from "@/repositories/types";
 import { cache } from "@/lib/cache";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -104,13 +103,12 @@ export const despesaService = {
       return compraService.criar(userId, { ...dados, cartaoId: dados.cartaoId });
     }
 
-    let criadas;
+    let itens;
 
     if (dados.recorrente && dados.frequenciaRecorrencia) {
       const grupoRecorrenciaId = randomUUID();
       const datas = gerarDatasRecorrencia(dados.data, dados.frequenciaRecorrencia);
-      criadas = await despesaRepository.createMany(
-        datas.map((data) => ({
+      itens = datas.map((data) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
           formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
@@ -121,13 +119,11 @@ export const despesaService = {
           frequenciaRecorrencia: dados.frequenciaRecorrencia,
           grupoRecorrenciaId,
           observacoes: dados.observacoes ?? null,
-        })),
-      );
+        }));
     } else if (dados.totalParcelas && dados.totalParcelas > 1) {
       const grupoParcelamentoId = randomUUID();
       const parcelas = dividirEmParcelas(dados.valor, dados.totalParcelas, dados.data);
-      criadas = await despesaRepository.createMany(
-        parcelas.map((parcela) => ({
+      itens = parcelas.map((parcela) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
           formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
@@ -138,28 +134,27 @@ export const despesaService = {
           totalParcelas: parcela.totalParcelas,
           grupoParcelamentoId,
           observacoes: dados.observacoes ?? null,
-        })),
-      );
+        }));
     } else {
-      criadas = [
-        await despesaRepository.create({
-          userId,
-          categoriaId: dados.categoriaId ?? null,
-          formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
-          descricao: dados.descricao,
-          valor: dados.valor,
-          data: dados.data,
-          observacoes: dados.observacoes ?? null,
-        }),
-      ];
+      itens = [{
+            userId,
+            categoriaId: dados.categoriaId ?? null,
+            formaPagamento: dados.formaPagamento ?? "NAO_INFORMADO",
+            descricao: dados.descricao,
+            valor: dados.valor,
+            data: dados.data,
+            observacoes: dados.observacoes ?? null,
+      }];
     }
 
-    await auditLogRepository.create({
-      userId,
-      action: "CREATE",
-      entity: "Despesa",
-      entityId: criadas[0].id,
-      metadata: { quantidadeLancamentos: criadas.length },
+    // Mutação e auditoria na mesma transação (item 5 dos críticos).
+    const criadas = await prisma.$transaction(async (tx) => {
+      const registros = [];
+      for (const item of itens) registros.push(await tx.despesa.create({ data: item }));
+      await tx.auditLog.create({
+        data: { userId, action: "CREATE", entity: "Despesa", entityId: registros[0].id, metadata: { quantidadeLancamentos: registros.length } },
+      });
+      return registros;
     });
 
     invalidarCacheDashboard(userId);
@@ -175,13 +170,10 @@ export const despesaService = {
     const existente = await despesaRepository.findById(id, userId);
     if (!existente) throw new NotFoundError("Despesa não encontrada.");
 
-    const atualizada = await despesaRepository.update(id, userId, dados);
-
-    await auditLogRepository.create({
-      userId,
-      action: "UPDATE",
-      entity: "Despesa",
-      entityId: id,
+    const atualizada = await prisma.$transaction(async (tx) => {
+      const registro = await tx.despesa.update({ where: { id }, data: dados });
+      await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Despesa", entityId: id } });
+      return registro;
     });
 
     invalidarCacheDashboard(userId);
@@ -194,17 +186,13 @@ export const despesaService = {
     const despesa = await despesaRepository.findById(id, userId);
     if (!despesa) throw new NotFoundError("Despesa não encontrada.");
 
-    if (opts?.serieCompleta && despesa.grupoRecorrenciaId) {
-      await despesaRepository.deleteFuturasByGrupo(despesa.grupoRecorrenciaId, userId, despesa.data);
-    } else {
-      await despesaRepository.delete(id, userId);
-    }
-
-    await auditLogRepository.create({
-      userId,
-      action: "DELETE",
-      entity: "Despesa",
-      entityId: id,
+    await prisma.$transaction(async (tx) => {
+      const { count } = opts?.serieCompleta && despesa.grupoRecorrenciaId
+        ? await tx.despesa.deleteMany({ where: { grupoRecorrenciaId: despesa.grupoRecorrenciaId, userId, data: { gte: despesa.data } } })
+        : await tx.despesa.deleteMany({ where: { id, userId } });
+      if (count > 0) {
+        await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Despesa", entityId: id } });
+      }
     });
 
     invalidarCacheDashboard(userId);

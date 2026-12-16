@@ -2,8 +2,8 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import { receitaRepository } from "@/repositories/receitaRepository";
 import { categoriaRepository } from "@/repositories/categoriaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import type { LancamentoFiltro, Paginacao } from "@/repositories/types";
+import { prisma } from "@/lib/prisma";
 import { cache } from "@/lib/cache";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { serializarValor } from "@/lib/serialize";
@@ -73,13 +73,12 @@ export const receitaService = {
     const dados = criarReceitaSchema.parse(input);
     await validarCategoria(userId, dados.categoriaId);
 
-    let criadas;
+    let itens;
 
     if (dados.recorrente && dados.frequenciaRecorrencia) {
       const grupoRecorrenciaId = randomUUID();
       const datas = gerarDatasRecorrencia(dados.data, dados.frequenciaRecorrencia);
-      criadas = await receitaRepository.createMany(
-        datas.map((data) => ({
+      itens = datas.map((data) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
           descricao: dados.descricao,
@@ -89,13 +88,11 @@ export const receitaService = {
           frequenciaRecorrencia: dados.frequenciaRecorrencia,
           grupoRecorrenciaId,
           observacoes: dados.observacoes ?? null,
-        })),
-      );
+        }));
     } else if (dados.totalParcelas && dados.totalParcelas > 1) {
       const grupoParcelamentoId = randomUUID();
       const parcelas = dividirEmParcelas(dados.valor, dados.totalParcelas, dados.data);
-      criadas = await receitaRepository.createMany(
-        parcelas.map((parcela) => ({
+      itens = parcelas.map((parcela) => ({
           userId,
           categoriaId: dados.categoriaId ?? null,
           descricao: dados.descricao,
@@ -105,27 +102,26 @@ export const receitaService = {
           totalParcelas: parcela.totalParcelas,
           grupoParcelamentoId,
           observacoes: dados.observacoes ?? null,
-        })),
-      );
+        }));
     } else {
-      criadas = [
-        await receitaRepository.create({
-          userId,
-          categoriaId: dados.categoriaId ?? null,
-          descricao: dados.descricao,
-          valor: dados.valor,
-          data: dados.data,
-          observacoes: dados.observacoes ?? null,
-        }),
-      ];
+      itens = [{
+            userId,
+            categoriaId: dados.categoriaId ?? null,
+            descricao: dados.descricao,
+            valor: dados.valor,
+            data: dados.data,
+            observacoes: dados.observacoes ?? null,
+      }];
     }
 
-    await auditLogRepository.create({
-      userId,
-      action: "CREATE",
-      entity: "Receita",
-      entityId: criadas[0].id,
-      metadata: { quantidadeLancamentos: criadas.length },
+    // Mutação e auditoria na mesma transação (item 5 dos críticos).
+    const criadas = await prisma.$transaction(async (tx) => {
+      const registros = [];
+      for (const item of itens) registros.push(await tx.receita.create({ data: item }));
+      await tx.auditLog.create({
+        data: { userId, action: "CREATE", entity: "Receita", entityId: registros[0].id, metadata: { quantidadeLancamentos: registros.length } },
+      });
+      return registros;
     });
 
     invalidarCacheDashboard(userId);
@@ -139,13 +135,10 @@ export const receitaService = {
     const existente = await receitaRepository.findById(id, userId);
     if (!existente) throw new NotFoundError("Receita não encontrada.");
 
-    const atualizada = await receitaRepository.update(id, userId, dados);
-
-    await auditLogRepository.create({
-      userId,
-      action: "UPDATE",
-      entity: "Receita",
-      entityId: id,
+    const atualizada = await prisma.$transaction(async (tx) => {
+      const registro = await tx.receita.update({ where: { id }, data: dados });
+      await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Receita", entityId: id } });
+      return registro;
     });
 
     invalidarCacheDashboard(userId);
@@ -156,17 +149,13 @@ export const receitaService = {
     const receita = await receitaRepository.findById(id, userId);
     if (!receita) throw new NotFoundError("Receita não encontrada.");
 
-    if (opts?.serieCompleta && receita.grupoRecorrenciaId) {
-      await receitaRepository.deleteFuturasByGrupo(receita.grupoRecorrenciaId, userId, receita.data);
-    } else {
-      await receitaRepository.delete(id, userId);
-    }
-
-    await auditLogRepository.create({
-      userId,
-      action: "DELETE",
-      entity: "Receita",
-      entityId: id,
+    await prisma.$transaction(async (tx) => {
+      const { count } = opts?.serieCompleta && receita.grupoRecorrenciaId
+        ? await tx.receita.deleteMany({ where: { grupoRecorrenciaId: receita.grupoRecorrenciaId, userId, data: { gte: receita.data } } })
+        : await tx.receita.deleteMany({ where: { id, userId } });
+      if (count > 0) {
+        await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Receita", entityId: id } });
+      }
     });
 
     invalidarCacheDashboard(userId);

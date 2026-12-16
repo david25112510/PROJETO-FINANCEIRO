@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { dividaRepository } from "@/repositories/dividaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { simularQuitacaoAntecipada } from "@/services/dividas/simulacaoQuitacaoService";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
@@ -104,11 +103,12 @@ export const dividaService = {
   },
 
   async excluir(id: string, userId: string) {
-    const existente = await dividaRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Dívida não encontrada.");
-
-    await dividaRepository.delete(id, userId);
-    await auditLogRepository.create({ userId, action: "DELETE", entity: "Divida", entityId: id });
+    await prisma.$transaction(async tx => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM dividas WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      if (!rows.length) throw new NotFoundError("Dívida não encontrada.");
+      await tx.divida.delete({ where: { id } });
+      await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Divida", entityId: id } });
+    });
     cache.invalidatePrefix(`dashboard:${userId}:`);
   },
 

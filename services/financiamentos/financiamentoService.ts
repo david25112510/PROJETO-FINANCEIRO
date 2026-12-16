@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { financiamentoRepository } from "@/repositories/financiamentoRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import {
   calcularTabelaAmortizacao,
   compararSistemasAmortizacao,
@@ -55,9 +54,11 @@ export const financiamentoService = {
 
   async criar(userId: string, input: CriarFinanciamentoDto) {
     const dados = criarFinanciamentoSchema.parse(input);
-    const financiamento = await financiamentoRepository.create({ userId, ...dados });
-
-    await auditLogRepository.create({ userId, action: "CREATE", entity: "Financiamento", entityId: financiamento.id });
+    const financiamento = await prisma.$transaction(async tx => {
+      const criado = await tx.financiamento.create({ data: { userId, ...dados } });
+      await tx.auditLog.create({ data: { userId, action: "CREATE", entity: "Financiamento", entityId: criado.id } });
+      return criado;
+    });
     return serializarFinanciamento(financiamento);
   },
 
@@ -68,9 +69,10 @@ export const financiamentoService = {
       const f = await tx.financiamento.findFirst({ where: { id, userId } });
       if (!f) throw new NotFoundError("Financiamento não encontrado.");
       if (dados.status && dados.status !== f.status && (f.parcelasPagasAntes > 0 || await tx.pagamentoFinanciamento.count({ where: { financiamentoId: id } }))) throw new ValidationError("O status deste financiamento é atualizado pelos pagamentos. Use pagar ou estornar parcelas.");
-      return tx.financiamento.update({ where: { id }, data: dados });
+      const atualizado = await tx.financiamento.update({ where: { id }, data: dados });
+      await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Financiamento", entityId: id } });
+      return atualizado;
     });
-    await auditLogRepository.create({ userId, action: "UPDATE", entity: "Financiamento", entityId: id });
     return serializarFinanciamento(atualizado);
   },
 

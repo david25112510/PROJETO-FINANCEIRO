@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { cartaoRepository } from "@/repositories/cartaoRepository";
 import { faturaRepository } from "@/repositories/faturaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { prisma } from "@/lib/prisma";
 import { cache } from "@/lib/cache";
 import { determinarCiclo } from "./faturaCicloService";
@@ -66,10 +65,11 @@ export const cartaoService = {
 
   async criar(userId: string, input: CriarCartaoDto) {
     const dados = criarCartaoSchema.parse(input);
-    const cartao = await cartaoRepository.create({ userId, ...dados });
-
-    await auditLogRepository.create({ userId, action: "CREATE", entity: "Cartao", entityId: cartao.id });
-    return cartao;
+    return prisma.$transaction(async tx => {
+      const cartao = await tx.cartao.create({ data: { userId, ...dados } });
+      await tx.auditLog.create({ data: { userId, action: "CREATE", entity: "Cartao", entityId: cartao.id } });
+      return cartao;
+    });
   },
 
   async atualizar(id: string, userId: string, input: AtualizarCartaoDto) {

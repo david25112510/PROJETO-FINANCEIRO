@@ -1,6 +1,5 @@
 import { userService } from "@/services/auth/userService";
-import { authService } from "@/services/auth/authService";
-import { SESSION_COOKIE_NAME } from "@/lib/constants";
+import { emailConfirmationService } from "@/services/auth/emailConfirmationService";
 import { createApiHandler } from "@/lib/api-handler";
 import { ok, fail } from "@/lib/api-response";
 import { getRequestMeta } from "@/lib/session";
@@ -17,22 +16,21 @@ export const POST = createApiHandler(async (req) => {
     return fail("MUITAS_TENTATIVAS", "Muitas tentativas de cadastro. Tente novamente mais tarde.", 429);
   }
 
+  if (!emailConfirmationService.configurado()) {
+    return fail("CONFIRMACAO_NAO_CONFIGURADA", "Cadastro temporariamente indisponível. Tente novamente mais tarde.", 503);
+  }
   const body = await req.json();
   const user = await userService.createUser(body, null);
-  const resultado = await authService.login(body.email, body.password, meta);
 
-  if (resultado.requerTotp) {
-    return fail("CADASTRO_INCOMPLETO", "Não foi possível concluir o cadastro. Tente entrar novamente.", 500);
-  }
+  const baseUrl = process.env.APP_BASE_URL || new URL(req.url).origin;
+  const emailEnviado = await emailConfirmationService.solicitarParaUsuario(user, baseUrl);
 
-  const response = ok({ user });
-  response.cookies.set(SESSION_COOKIE_NAME, resultado.token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: resultado.expiresAt,
+  return ok({
+    user,
+    requerConfirmacaoEmail: true,
+    emailEnviado,
+    message: emailEnviado
+      ? "Conta criada. Enviamos um link de confirmação para o seu e-mail; ele expira em 24 horas."
+      : "Conta criada, mas não foi possível enviar a confirmação. Solicite um novo link em instantes. Confirme o e-mail antes de entrar.",
   });
-
-  return response;
 });

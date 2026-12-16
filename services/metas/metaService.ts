@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { metaRepository } from "@/repositories/metaRepository";
 import { categoriaRepository } from "@/repositories/categoriaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
+import { prisma } from "@/lib/prisma";
 import { calcularSugestaoAporte } from "@/services/metas/sugestaoAporteService";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 
@@ -66,8 +66,12 @@ export const metaService = {
     const dados = criarMetaSchema.parse(input);
     await validarCategoria(userId, dados.categoriaId);
 
-    const meta = await metaRepository.create({ userId, ...dados });
-    await auditLogRepository.create({ userId, action: "CREATE", entity: "Meta", entityId: meta.id });
+    // Mutação e auditoria na mesma transação (item 5 dos críticos).
+    const meta = await prisma.$transaction(async (tx) => {
+      const criada = await tx.meta.create({ data: { userId, ...dados } });
+      await tx.auditLog.create({ data: { userId, action: "CREATE", entity: "Meta", entityId: criada.id } });
+      return criada;
+    });
     return comProgresso(meta);
   },
 
@@ -78,8 +82,11 @@ export const metaService = {
     const existente = await metaRepository.findById(id, userId);
     if (!existente) throw new NotFoundError("Meta não encontrada.");
 
-    const atualizada = await metaRepository.update(id, userId, dados);
-    await auditLogRepository.create({ userId, action: "UPDATE", entity: "Meta", entityId: id });
+    const atualizada = await prisma.$transaction(async (tx) => {
+      const resultado = await tx.meta.update({ where: { id }, data: dados });
+      await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Meta", entityId: id } });
+      return resultado;
+    });
     return comProgresso(atualizada);
   },
 
@@ -87,8 +94,12 @@ export const metaService = {
     const existente = await metaRepository.findById(id, userId);
     if (!existente) throw new NotFoundError("Meta não encontrada.");
 
-    await metaRepository.delete(id, userId);
-    await auditLogRepository.create({ userId, action: "DELETE", entity: "Meta", entityId: id });
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.meta.deleteMany({ where: { id, userId } });
+      if (count > 0) {
+        await tx.auditLog.create({ data: { userId, action: "DELETE", entity: "Meta", entityId: id } });
+      }
+    });
   },
 
   async aportar(id: string, userId: string, input: AportarMetaDto) {
