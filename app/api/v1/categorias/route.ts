@@ -1,6 +1,6 @@
 import { createApiHandler } from "@/lib/api-handler";
 import { ok } from "@/lib/api-response";
-import { getCurrentUser, getCurrentUserOrApiToken } from "@/lib/session";
+import { getCurrentUserOrApiToken } from "@/lib/session";
 import { UnauthorizedError } from "@/lib/errors";
 import { categoriaService } from "@/services/financeiro/categoriaService";
 
@@ -15,8 +15,12 @@ export const GET = createApiHandler(async (req) => {
   return ok(categorias);
 });
 
+// POST aceita sessão ou token pessoal do agente (mesmo mecanismo de
+// despesas/receitas), para o agente criar categorias como "Transporte".
+// Duplicada (mesmo usuário/tipo/nome) retorna 409 CATEGORIA_DUPLICADA.
+// Editar/excluir categoria continua só com sessão (ver [id]/route.ts).
 export const POST = createApiHandler(async (req) => {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserOrApiToken();
   if (!user) throw new UnauthorizedError();
 
   const body = await req.json();
