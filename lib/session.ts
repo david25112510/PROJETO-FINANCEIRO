@@ -29,7 +29,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
 /**
  * Sessão do navegador OU token pessoal de API (Authorization: Bearer fops_...).
  * Usado SOMENTE nas rotas de lançamento/consulta do agente (despesas,
- * receitas, categorias — incluindo criar categoria —, cartões). Rotas de conta, senha, 2FA e gestão de
+ * receitas, categorias — incluindo criar categoria —, cartões e excluir despesa por id). Rotas de conta, senha, 2FA e gestão de
  * tokens continuam usando getCurrentUser() — token não gerencia a conta.
  * Se um Bearer for apresentado e for inválido, não há fallback para a sessão.
  */

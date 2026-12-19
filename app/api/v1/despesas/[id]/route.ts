@@ -1,6 +1,6 @@
 import { createApiHandler } from "@/lib/api-handler";
 import { ok } from "@/lib/api-response";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, getCurrentUserOrApiToken } from "@/lib/session";
 import { UnauthorizedError } from "@/lib/errors";
 import { despesaService } from "@/services/financeiro/despesaService";
 
@@ -23,8 +23,12 @@ export const PATCH = createApiHandler(async (req, { params }) => {
   return ok(despesa);
 });
 
+// DELETE aceita sessão ou token pessoal do agente (mesmo mecanismo de
+// criar despesa/categoria), para o agente corrigir um lançamento próprio
+// excluindo e relançando. O serviço restringe ao dono (findById com
+// userId) e grava audit log. GET/PATCH continuam só com sessão.
 export const DELETE = createApiHandler(async (req, { params }) => {
-  const user = await getCurrentUser();
+  const user = await getCurrentUserOrApiToken();
   if (!user) throw new UnauthorizedError();
 
   const { id } = await params;
