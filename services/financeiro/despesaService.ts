@@ -1,3 +1,4 @@
+import { valorPositivoSchema } from "@/lib/money";
 import { compraService } from "@/services/cartoes/compraService";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
@@ -19,7 +20,7 @@ export const criarDespesaSchema = z
     cartaoId: z.string().min(1).optional(),
     categoriaId: z.string().min(1).nullable().optional(),
     descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120),
-    valor: z.number().positive("Valor deve ser maior que zero."),
+    valor: valorPositivoSchema,
     data: z.coerce.date(),
     observacoes: z.string().trim().max(500).optional(),
     recorrente: z.boolean().optional().default(false),
@@ -41,7 +42,7 @@ export const atualizarDespesaSchema = z.object({
   formaPagamento: z.enum(["NAO_INFORMADO", "DEBITO", "DINHEIRO", "PIX"]).optional(),
   categoriaId: z.string().min(1).nullable().optional(),
   descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120).optional(),
-  valor: z.number().positive("Valor deve ser maior que zero.").optional(),
+  valor: valorPositivoSchema.optional(),
   data: z.coerce.date().optional(),
   observacoes: z.string().trim().max(500).optional(),
 });

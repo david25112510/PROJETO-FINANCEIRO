@@ -59,3 +59,9 @@ jobs:
 
       - name: Compilar produção
         run: npm run build
+
+      - name: Instalar Chromium de testes
+        run: npx playwright install --with-deps chromium
+
+      - name: Verificar fluxos no navegador
+        run: npm run test:e2e

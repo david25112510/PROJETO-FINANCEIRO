@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { it } from "node:test";
 
-it("dashboard otimizado preserva meses, centavos, caixa, cache e isolamento", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+it("dashboard preserva meses, centavos, caixa e atualizações de outras instâncias", { skip: !process.env.TEST_DATABASE_URL }, async () => {
   const url = new URL(process.env.TEST_DATABASE_URL!);
   assert.ok(["localhost", "127.0.0.1"].includes(url.hostname) && url.pathname === "/financeops_test");
   process.env.DATABASE_URL = url.toString();
@@ -33,10 +33,15 @@ it("dashboard otimizado preserva meses, centavos, caixa, cache e isolamento", { 
     assert.equal(painel.saldoMes, 849.98);
     assert.equal(painel.saldoAtual, 1269.99);
     assert.equal(painel.saudeFinanceira.meses[4].saldo, 400);
-    assert.deepEqual(await dashboardService.getIndicadores(user.id), painel);
-    // Cash remains fresh even while the monthly history is cached.
+    const novamente = await dashboardService.getIndicadores(user.id);
+    assert.deepEqual(novamente.saudeFinanceira, painel.saudeFinanceira);
+    // A direct write simulates another instance, without local invalidation.
+    await prisma.receita.create({ data: { userId: user.id, descricao: "Outra instância", valor: 20, data: hoje } });
+    const fresco = await dashboardService.getIndicadores(user.id);
+    assert.equal(fresco.receitasMes, 1020.01);
+    assert.equal(fresco.saldoMes, 869.98);
     await prisma.fatura.update({ where: { id: fatura.id }, data: { valorPago: 40.01 } });
-    assert.equal((await dashboardService.getIndicadores(user.id)).saldoAtual, 1259.99);
+    assert.equal((await dashboardService.getIndicadores(user.id)).saldoAtual, 1279.99);
     const cartoes = await cartaoService.listar(user.id);
     assert.equal(cartoes.find(c => c.id === cartao.id)?.limiteUsado, 10.01);
     assert.equal(cartoes.find(c => c.nome === "Vazio")?.limiteUsado, 0);

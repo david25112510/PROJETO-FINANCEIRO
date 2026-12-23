@@ -1,3 +1,4 @@
+import { valorPositivoSchema } from "@/lib/money";
 import { z } from "zod";
 import { financiamentoRepository } from "@/repositories/financiamentoRepository";
 import {
@@ -12,7 +13,7 @@ import type { Financiamento } from "@prisma/client";
 
 export const criarFinanciamentoSchema = z.object({
   descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120),
-  valorTotal: z.number().positive("Valor deve ser maior que zero."),
+  valorTotal: valorPositivoSchema,
   taxaJurosMensal: z.number().nonnegative("Taxa de juros não pode ser negativa.").max(100),
   numeroParcelas: z.number().int().min(1).max(600),
   sistemaAmortizacao: z.enum(["PRICE", "SAC"]),

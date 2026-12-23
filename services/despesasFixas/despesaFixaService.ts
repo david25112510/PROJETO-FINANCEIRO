@@ -1,6 +1,6 @@
 import { gravarCompra } from "@/services/cartoes/compraService";
 import { determinarCiclo } from "@/services/cartoes/faturaCicloService";
-﻿import { z } from "zod";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { cache } from "@/lib/cache";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -19,8 +19,6 @@ export const despesaFixaSchema = z.object({
   ativo: z.boolean().optional(),
   reajustePercentual: z.number().finite().min(0).max(100).multipleOf(0.01).optional(),
   primeiroReajusteMes: competenciaSchema.nullable().optional(),
-  lembreteWhatsapp: z.boolean().optional(),
-  lembreteDias: z.number().int().min(0).max(7).optional(),
   observacoes: z.string().trim().max(500).optional(),
 });
 export const pagarFixaSchema = z.object({
@@ -69,7 +67,7 @@ export const despesaFixaService = {
     const competencia = competenciaSchema.parse(mes);
     const hoje = dataHojeBrasil();
     const [fixas, saldoAtual] = await Promise.all([prisma.despesaFixa.findMany({
-      where: { userId }, include: { categoria: true, lembretes: { where: { competencia } }, pagamentos: { where: { competencia }, include: { despesa: { include: { categoria: true } }, compra: { include: { categoria: true, cartao: true, fatura: true } } } } },
+      where: { userId }, include: { categoria: true, pagamentos: { where: { competencia }, include: { despesa: { include: { categoria: true } }, compra: { include: { categoria: true, cartao: true, fatura: true } } } } },
       orderBy: [{ diaVencimento: "asc" }, { descricao: "asc" }],
     }), calcularSaldoAtual(userId)]);
     const itens = fixas.map(f => {
@@ -78,8 +76,7 @@ export const despesaFixaService = {
       const status = p ? "PAGA" : !f.ativo ? "PAUSADA" : f.inicioMes > competencia ? "FUTURA" : vencimento < hoje ? "ATRASADA" : "PENDENTE";
       return {
         id: f.id, grupoOrcamento: f.grupoOrcamento, descricao: (p?.despesa ?? p?.compra)?.descricao.replace(/^Despesa fixa — /, "") ?? f.descricao,
-        cadastro: { descricao: f.descricao, categoriaId: f.categoriaId, valorPrevisto: Number(f.valorPrevisto), diaVencimento: f.diaVencimento, inicioMes: f.inicioMes, ativo: f.ativo, observacoes: f.observacoes ?? "", reajustePercentual: Number(f.reajustePercentual), primeiroReajusteMes: f.primeiroReajusteMes, lembreteWhatsapp: f.lembreteWhatsapp, lembreteDias: f.lembreteDias },
-        lembrete: f.lembretes[0] ? { status: f.lembretes[0].status, enviadoEm: f.lembretes[0].enviadoEm?.toISOString() ?? null } : null,
+        cadastro: { descricao: f.descricao, categoriaId: f.categoriaId, valorPrevisto: Number(f.valorPrevisto), diaVencimento: f.diaVencimento, inicioMes: f.inicioMes, ativo: f.ativo, observacoes: f.observacoes ?? "", reajustePercentual: Number(f.reajustePercentual), primeiroReajusteMes: f.primeiroReajusteMes },
         categoria: p ? (p.despesa ?? p.compra!).categoria : f.categoria,
         valorPrevisto: p ? Number(p.valorPrevisto) : valorFixoNoMes(f, competencia), vencimento: vencimento.toISOString().slice(0, 10), status,
         pagamento: p ? { id: p.id, valor: Number((p.despesa ?? p.compra!).valor), data: (p.despesa ?? p.compra!).data.toISOString().slice(0, 10), formaPagamento: p.compra ? "CREDITO" : p.despesa!.formaPagamento, cartaoNome: p.compra?.cartao.nome ?? null, faturaId: p.compra?.faturaId ?? null } : null,

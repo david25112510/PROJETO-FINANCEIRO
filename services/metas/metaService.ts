@@ -1,3 +1,4 @@
+import { valorPositivoSchema, valorMonetarioSchema } from "@/lib/money";
 import { z } from "zod";
 import { metaRepository } from "@/repositories/metaRepository";
 import { categoriaRepository } from "@/repositories/categoriaRepository";
@@ -9,8 +10,8 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 export const criarMetaSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(80),
   descricao: z.string().trim().max(500).optional(),
-  valorAlvo: z.number().positive("Valor alvo deve ser maior que zero."),
-  valorAtual: z.number().nonnegative("Valor já guardado não pode ser negativo.").optional(),
+  valorAlvo: valorPositivoSchema,
+  valorAtual: valorMonetarioSchema.optional(),
   dataAlvo: z.coerce.date(),
   categoriaId: z.string().min(1).nullable().optional(),
 });
@@ -20,7 +21,7 @@ export type CriarMetaDto = z.infer<typeof criarMetaSchema>;
 export const atualizarMetaSchema = z.object({
   nome: z.string().trim().min(2).max(80).optional(),
   descricao: z.string().trim().max(500).optional(),
-  valorAlvo: z.number().positive().optional(),
+  valorAlvo: valorPositivoSchema.optional(),
   dataAlvo: z.coerce.date().optional(),
   categoriaId: z.string().min(1).nullable().optional(),
 });
@@ -28,7 +29,7 @@ export const atualizarMetaSchema = z.object({
 export type AtualizarMetaDto = z.infer<typeof atualizarMetaSchema>;
 
 export const aportarMetaSchema = z.object({
-  valor: z.number().finite().positive("Valor deve ser maior que zero.").max(9999999999.99).multipleOf(0.01),
+  valor: valorPositivoSchema,
 });
 
 export type AportarMetaDto = z.infer<typeof aportarMetaSchema>;
@@ -68,7 +69,11 @@ export const metaService = {
 
     // Mutação e auditoria na mesma transação (item 5 dos críticos).
     const meta = await prisma.$transaction(async (tx) => {
-      const criada = await tx.meta.create({ data: { userId, ...dados } });
+      const concluida = (dados.valorAtual ?? 0) >= dados.valorAlvo;
+      const criada = await tx.meta.create({ data: { userId, ...dados,
+        status: concluida ? "CONCLUIDA" : "EM_ANDAMENTO",
+        dataConclusao: concluida ? new Date() : null,
+      } });
       await tx.auditLog.create({ data: { userId, action: "CREATE", entity: "Meta", entityId: criada.id } });
       return criada;
     });
@@ -79,11 +84,15 @@ export const metaService = {
     const dados = atualizarMetaSchema.parse(input);
     await validarCategoria(userId, dados.categoriaId);
 
-    const existente = await metaRepository.findById(id, userId);
-    if (!existente) throw new NotFoundError("Meta não encontrada.");
-
     const atualizada = await prisma.$transaction(async (tx) => {
-      const resultado = await tx.meta.update({ where: { id }, data: dados });
+      await tx.$queryRaw`SELECT id FROM metas WHERE id = ${id} AND "userId" = ${userId} FOR UPDATE`;
+      const existente = await tx.meta.findFirst({ where: { id, userId } });
+      if (!existente) throw new NotFoundError("Meta não encontrada.");
+      const concluida = existente.valorAtual.gte(dados.valorAlvo ?? existente.valorAlvo);
+      const resultado = await tx.meta.update({ where: { id }, data: { ...dados,
+        status: concluida ? "CONCLUIDA" : "EM_ANDAMENTO",
+        dataConclusao: concluida ? existente.dataConclusao ?? new Date() : null,
+      } });
       await tx.auditLog.create({ data: { userId, action: "UPDATE", entity: "Meta", entityId: id } });
       return resultado;
     });

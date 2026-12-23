@@ -9,7 +9,6 @@ import {
   IconMetas,
   IconReceitas,
   IconRelatorios,
-  IconWhatsapp,
 } from "@/components/ui/icons";
 
 export type NavItem = {
@@ -32,11 +31,10 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Relatórios", href: "/relatorios", icon: IconRelatorios, disponivel: true },
   { label: "Inteligência", href: "/inteligencia", icon: IconInteligencia, disponivel: true },
   { label: "Importação", href: "/importacao", icon: IconImportacao, disponivel: true },
-  { label: "WhatsApp", href: "/whatsapp", icon: IconWhatsapp, disponivel: true },
 ];
 
 export const NAV_GROUPS = [
   { label: "Dia a dia", paths: ["/dashboard", "/receitas", "/despesas", "/despesas-fixas", "/cartoes"] },
   { label: "Planejamento", paths: ["/organizacao-financeira", "/metas", "/dividas", "/financiamentos"] },
-  { label: "Análises e ferramentas", paths: ["/relatorios", "/inteligencia", "/importacao", "/whatsapp"] },
+  { label: "Análises e ferramentas", paths: ["/relatorios", "/inteligencia", "/importacao"] },
 ];

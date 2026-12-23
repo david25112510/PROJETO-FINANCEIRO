@@ -316,6 +316,7 @@ export function LancamentoFormModal({
             </Select>
 
             {repeticao === "recorrente" && (
+              <>
               <Select
                 label="Frequência"
                 value={frequencia}
@@ -328,6 +329,8 @@ export function LancamentoFormModal({
                   </option>
                 ))}
               </Select>
+              <p className="text-sm text-graphite-500">Serão criados 12 lançamentos, incluindo o primeiro, na frequência escolhida. A série termina após essas 12 ocorrências e não é renovada automaticamente.</p>
+              </>
             )}
 
             {repeticao === "parcelado" && (

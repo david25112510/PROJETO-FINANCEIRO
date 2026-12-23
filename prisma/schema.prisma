@@ -63,9 +63,9 @@ model User {
   importacaoEventos        ImportacaoEvento[]
   consentimentoOpenFinance ConsentimentoOpenFinance?
   loginsPendentes          LoginPendente[]
-  telefoneWhatsapp         TelefoneWhatsapp?
-  mensagensWhatsapp        MensagemWhatsapp[]
-  eventosOpenWA            EventoOpenWA[]
+  telefoneWhatsapp         TelefoneWhatsapp? @ignore
+  mensagensWhatsapp        MensagemWhatsapp[] @ignore
+  eventosOpenWA            EventoOpenWA[] @ignore
 
   @@map("users")
 }
@@ -274,9 +274,9 @@ model DespesaFixa {
   updatedAt DateTime @updatedAt
   reajustePercentual Decimal @default(0) @db.Decimal(5, 2)
   primeiroReajusteMes String?
-  lembreteWhatsapp Boolean @default(false)
-  lembreteDias Int @default(3)
-  lembretes LembreteDespesaFixa[]
+  lembreteWhatsapp Boolean @default(false) @ignore
+  lembreteDias Int @default(3) @ignore
+  lembretes LembreteDespesaFixa[] @ignore
   pagamentos PagamentoDespesaFixa[]
 
   @@index([userId, ativo])
@@ -554,9 +554,8 @@ model ConsentimentoOpenFinance {
   @@map("consentimentos_open_finance")
 }
 
-/// Vínculo entre um número de WhatsApp e a conta do usuário. A verificação
-/// (código enviado por WhatsApp) prova posse do número antes de aceitar
-/// comandos vindos dele.
+/// Arquivo histórico do módulo removido em 23/12/2026.
+/// Mantido no banco para preservação, sem acesso pelo Prisma Client.
 model TelefoneWhatsapp {
   id                String    @id @default(cuid())
   userId            String    @unique
@@ -570,6 +569,7 @@ model TelefoneWhatsapp {
   updatedAt         DateTime  @updatedAt
 
   @@map("telefones_whatsapp")
+  @@ignore
 }
 
 enum DirecaoMensagemWhatsapp {
@@ -595,6 +595,7 @@ model MensagemWhatsapp {
   @@index([userId])
   @@index([numero])
   @@map("mensagens_whatsapp")
+  @@ignore
 }
 
 /// Inbox e resposta pendente do OpenWA. A chave é única por sessão/mensagem.
@@ -610,6 +611,7 @@ model EventoOpenWA {
 
   @@index([userId])
   @@map("eventos_openwa")
+  @@ignore
 }
 
 model LembreteDespesaFixa {
@@ -622,6 +624,7 @@ model LembreteDespesaFixa {
   enviadoEm DateTime?
   @@unique([despesaFixaId, competencia])
   @@map("lembretes_despesas_fixas")
+  @@ignore
 }
 
 model PagamentoFinanciamento {

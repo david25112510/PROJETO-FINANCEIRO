@@ -24,8 +24,8 @@ Endpoint público `/api/health` antes do deploy: 1410 ms na primeira chamada, de
 
 ## Validação e limites
 
-Suíte de integração com PostgreSQL local separado, lint e build de produção. Teste de regressão cobre centavos, meses atual/anterior, isolamento entre contas, cartões sem compras, pagamentos históricos e atualização do saldo mesmo com histórico mensal em cache. Nenhuma transação de teste é criada na conta real.
+Suíte de integração com PostgreSQL local separado, lint e build de produção. Teste de regressão cobre centavos, meses atual/anterior, isolamento entre contas, cartões sem compras, pagamentos históricos e atualização do saldo. A versão atual também verifica o histórico após uma gravação sem invalidação local. Nenhuma transação de teste é criada na conta real.
 
-O cache de histórico do dashboard continua local ao processo, com TTL de 60 segundos. O saldo e as despesas fixas são lidos novamente. Uma invalidação em uma instância não elimina o cache de outra instância; esse limite preexistente exige cache compartilhado ou remoção do cache se houver necessidade de consistência imediata entre múltiplas instâncias.
+Em 23/12/2026, o cache em memória do histórico do dashboard foi removido. Cada consulta lê os registros atuais; gravações realizadas por outra instância passam a ser consideradas sem esperar o TTL. As medições acima são históricas, anteriores a essa alteração. O teste de integração cobre uma gravação direta sem invalidação local.
 
 Não foi executado teste de carga nem perfil de CPU em celulares. A paginação de despesas combina fontes no servidor e cresce com a profundidade da página; convém medir antes de migrar para paginação por cursor. Não foi adicionado cache compartilhado de autenticação ou de dados financeiros no navegador.

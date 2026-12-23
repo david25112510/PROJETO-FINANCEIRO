@@ -2,8 +2,8 @@
 
 O FinanceOps foi preparado para ser publicado na Vercel com PostgreSQL no
 Neon. O cadastro público está disponível em `/criar-conta`; qualquer pessoa
-pode criar uma conta com nome, e-mail e senha forte. O cadastro não exige
-confirmação de e-mail. Cada usuário acessa os próprios dados financeiros.
+pode criar uma conta com nome, e-mail e senha forte. O cadastro exige
+confirmação de e-mail antes do primeiro login. Cada usuário acessa os próprios dados financeiros.
 
 ## Ambiente de produção
 
@@ -58,7 +58,7 @@ O seed não possui senha padrão e recusa senhas com menos de 12 caracteres. Se
 o e-mail já existir, ele não altera a conta nem a senha. O seed é opcional: uma
 conta também pode ser criada pela página pública `/criar-conta`, que exige pelo
 menos 8 caracteres, uma letra maiúscula, uma minúscula e um número. O cadastro
-cria a sessão automaticamente e limita tentativas por endereço IP.
+envia um link de confirmação; após confirmar, entre pela tela de login. As tentativas são limitadas por endereço IP.
 
 ## 4. Publicação
 
@@ -75,7 +75,7 @@ Depois da publicação, confirme:
 5. uma receita de teste pode ser criada e excluída;
 6. a autenticação em dois fatores pode ser ativada na página de segurança.
 
-O cadastro não confirma a posse do e-mail. Não crie uma conta de teste em
+Valide o recebimento e o consumo único do link de confirmação de e-mail. Não crie uma conta de teste em
 produção sem um endereço controlado e uma decisão de removê-la depois.
 
 ### Recuperação de senha
@@ -124,138 +124,18 @@ Variáveis do banco de produção não devem ser reutilizadas em deployments de
 preview. Se previews forem habilitados no futuro, use uma branch separada do
 Neon para evitar que uma migration de teste altere o banco real.
 
-## 7. WhatsApp com OpenWA
+## 7. Remoção do WhatsApp — 23/12/2026
 
-O FinanceOps possui adaptador para [OpenWA v0.32.1](https://github.com/rmyndharis/OpenWA/releases/tag/v0.32.1).
-O gateway roda em servidor permanente separado; a Vercel recebe o webhook e
-chama a API do gateway. Não instale Chromium/OpenWA dentro de uma função Vercel.
-O OpenWA não é a API oficial da Meta: use um número dedicado, considerando o
-risco de restrição informado pelo próprio projeto. O usuário envia comandos de
-seu telefone pessoal para esse número dedicado, depois de vincular o telefone
-à sua conta FinanceOps. É uma sessão central do bot, não uma sessão por usuário.
+O módulo, seus webhooks, gateway e cron de lembretes foram retirados da aplicação.
+As tabelas históricas e as migrações antigas permanecem, marcadas como ignoradas
+no Prisma Client, para preservar registros e lançamentos existentes. Nenhuma
+migração destrutiva é necessária. Execute `npm ci` para regenerar o cliente.
 
-### Instalar o gateway
-
-Pré-requisitos: servidor Linux com Docker Engine e Compose, Git, domínio com
-DNS apontando para o servidor e portas 80/443 disponíveis. Reserve memória para
-o limite de 2 GB do container e para o sistema operacional. O Docker não estava
-disponível no terminal desta revisão; os containers e o QR ainda precisam ser
-validados no servidor escolhido.
-
-No servidor, clone o gateway na versão fixada:
-
-```bash
-git clone --branch v0.32.1 --depth 1 https://github.com/rmyndharis/OpenWA.git openwa-financeops
-cd openwa-financeops
-```
-
-Copie os três arquivos de `deploy/openwa/` deste projeto para essa pasta:
-`docker-compose.override.yml`, `Caddyfile` e `.env.example` (este último como
-`.env`). Edite os quatro valores de domínio em `.env`. Não copie o `.env` do
-FinanceOps: o gateway tem banco SQLite e volume próprios, sem acesso ao Neon.
-Preserve o `docker-compose.yml` oficial do checkout v0.32.1.
-
-```bash
-docker compose config --quiet
-docker compose pull openwa-api caddy
-docker compose up -d --no-build openwa-api caddy
-docker compose ps
-```
-
-O override adiciona Caddy para HTTPS e utiliza a imagem publicada do OpenWA.
-Não habilite o perfil `docker-proxy`: esta integração não precisa controlar o
-Docker pelo painel. A porta 2785 continua limitada ao localhost no compose
-oficial. O acesso público é pelo domínio HTTPS.
-
-A chave administrativa inicial é gerada pelo OpenWA no primeiro boot. Leia-a
-somente no terminal privado do servidor:
-
-```bash
-docker exec openwa-api cat /app/data/.api-key
-```
-
-Entre no painel `https://whatsapp.seu-dominio.com`, crie uma sessão, inicie-a
-e escaneie o QR em **WhatsApp > Aparelhos conectados** no telefone dedicado.
-Anote o **ID retornado da sessão**, que pode ser diferente do nome escolhido.
-Crie uma chave `OPERATOR` restrita a essa sessão para o FinanceOps. A chave
-administrativa permanece apenas com o operador. Confirme a sessão conectada.
-
-### Configurar o FinanceOps e o webhook
-
-No ambiente de produção da Vercel, configure:
-
-| Variável | Valor |
-| --- | --- |
-| `WHATSAPP_PROVIDER` | `openwa` |
-| `OPENWA_BASE_URL` | `https://whatsapp.seu-dominio.com/api` (inclui `/api`) |
-| `OPENWA_API_KEY` | Chave OPERATOR restrita à sessão |
-| `OPENWA_SESSION_ID` | ID da sessão conectada |
-| `OPENWA_WEBHOOK_SECRET` | Segredo aleatório de pelo menos 32 caracteres |
-| `OPENWA_BOT_NUMBER` | Número conectado, com país e DDD, somente dígitos |
-
-Gere o segredo em ambiente privado, por exemplo com `openssl rand -hex 32`.
-Marque chave e segredo como sensíveis. Não use variáveis `NEXT_PUBLIC_*`.
-Publique novamente após configurar as variáveis. O `vercel-build` aplica a
-migração `20261127140000_openwa_inbox`; em ambiente local, use
-`npx prisma generate` e `npm run db:deploy` apontando para o banco local.
-
-No painel OpenWA, adicione um webhook à mesma sessão:
-
-- URL: `https://projeto-financeiro-amber.vercel.app/api/v1/whatsapp/openwa`;
-- eventos: somente `message.received`;
-- secret: exatamente o valor de `OPENWA_WEBHOOK_SECRET`;
-- retries: 5;
-- filtros opcionais: `fromMe` falso e `isGroup` falso (o FinanceOps também valida).
-
-Use **Test** no painel: um evento `test` assinado da sessão correta recebe 200
-sem criar lançamentos. O endpoint legado `/api/v1/whatsapp/webhook` é para Meta
-e fica desabilitado quando o provedor é OpenWA. Não cadastre ambos.
-
-### Validar o primeiro vínculo
-
-1. Em `/whatsapp`, informe seu telefone pessoal com país e DDD.
-2. Clique em **Abrir WhatsApp para confirmar** e envie o código para o bot.
-3. Aguarde a confirmação automática no FinanceOps.
-4. Envie `gastei 10,50 no teste`, confira uma única despesa e a resposta do bot.
-5. Envie `recebi 20 de teste` e `saldo`; confira os dados no aplicativo.
-6. Exclua os lançamentos de teste pelo app. Não faça testes com dados de terceiros.
-
-Também teste reinício do gateway e reentrega de um mesmo evento. O número deve
-continuar conectado e uma reentrega não deve criar um novo lançamento.
-
-### Contrato e limites operacionais
-
-- HMAC SHA-256 em `X-OpenWA-Signature`, sobre o corpo bruto; sessão precisa
-  coincidir com a configurada. Corpos acima de 64 KiB são rejeitados.
-- Só texto de conversas individuais recebidas é processado. Grupos, canais,
-  status, mensagens próprias e mídias são ignorados. Um remetente `@lid` sem
-  telefone resolvido é ignorado, nunca interpretado como número de telefone.
-- Números sem vínculo único são ignorados sem resposta. Vínculos legados com
-  e sem `+` são reconhecidos; se ambos existirem, um administrador deve resolver
-  a duplicidade. Não há migração automática de propriedade de um telefone.
-- A identidade da mensagem e o lançamento ficam na mesma transação PostgreSQL,
-  com auditoria. Reentregas/concorrrência não repetem receitas ou despesas.
-- A resposta fica persistida antes do envio. Erros retornam 503 para permitir
-  retry. Em falha entre envio e confirmação no banco, a resposta textual pode
-  se repetir, mas o lançamento não. Entregas esgotadas precisam ser reenviadas
-  pelo operador no painel OpenWA dentro da retenção de 24 horas configurada.
-- O indicador `configurado` confirma variáveis locais, não a conectividade da
-  sessão. Confirme QR, estado da sessão e falhas de entrega no painel OpenWA.
-- O parser continua baseado em comandos simples, sem IA, áudio ou anexos. Use
-  `1000,50`, sem separador de milhar. O saldo usa a mesma composição do dashboard
-  (receitas menos despesas e compras), não conciliação bancária.
-- Preserve o volume `openwa-data` e as configurações do gateway em backups
-  protegidos. Não use `docker compose down -v`, que removeria dados persistidos.
-  Valide restauração em uma instância isolada, sem conectar a mesma sessão em
-  duas instâncias simultaneamente. Planeje retenção do histórico de mensagens;
-  apagar recibos do FinanceOps remove a proteção contra replays antigos.
-
-O CI provisiona PostgreSQL e verifica reentregas concorrentes, rollback do
-lançamento quando a auditoria falha e retomada de resposta após falha do gateway.
-Para executar esses testes localmente, use exclusivamente um PostgreSQL local
-com banco `financeops_test`, aplique as migrações nele e defina
-`TEST_DATABASE_URL` para essa conexão. Sem essa variável, o teste de integração
-é explicitamente ignorado; os testes de contrato continuam sendo executados.
+Após publicar esta versão, remova do ambiente as variáveis `WHATSAPP_*`,
+`OPENWA_*` e `CRON_SECRET` (se não utilizado por outro serviço). Desative o
+webhook no gateway e encerre o OpenWA/túnel dedicados ao projeto. Isso exige
+acesso ao ambiente externo; a remoção do código não desliga serviços já instalados.
+Não exclua dados históricos sem uma política de retenção e backup.
 
 ## Implantação das correções de segurança e crédito em despesas fixas
 
@@ -306,7 +186,7 @@ Proteção de borda/DDoS e limites do provedor continuam necessários.
   OFX sem ACCTID/FITID utiliza a mesma identificação conservadora de conteúdo do CSV.
 - A exportação Excel mantém as abas Resumo, Por Categoria e Série Mensal e os
   valores numéricos. Texto vindo do usuário não é convertido em fórmula.
-- `effect` e `minimatch` possuem overrides para versões corrigidas. Ao atualizar
+- `effect`, `minimatch` e `mysql2` possuem overrides para versões corrigidas. Ao atualizar
   Prisma/exportação, repita geração, migrações, testes e auditoria antes de removê-los.
 
 ### Controles que exigem operação e governança

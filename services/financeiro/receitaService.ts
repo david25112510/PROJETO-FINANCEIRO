@@ -1,3 +1,4 @@
+import { valorPositivoSchema } from "@/lib/money";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { receitaRepository } from "@/repositories/receitaRepository";
@@ -16,7 +17,7 @@ export const criarReceitaSchema = z
   .object({
     categoriaId: z.string().min(1).nullable().optional(),
     descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120),
-    valor: z.number().positive("Valor deve ser maior que zero."),
+    valor: valorPositivoSchema,
     data: z.coerce.date(),
     observacoes: z.string().trim().max(500).optional(),
     recorrente: z.boolean().optional().default(false),
@@ -37,7 +38,7 @@ export type CriarReceitaDto = z.infer<typeof criarReceitaSchema>;
 export const atualizarReceitaSchema = z.object({
   categoriaId: z.string().min(1).nullable().optional(),
   descricao: z.string().trim().min(2, "Descrição deve ter ao menos 2 caracteres.").max(120).optional(),
-  valor: z.number().positive("Valor deve ser maior que zero.").optional(),
+  valor: valorPositivoSchema.optional(),
   data: z.coerce.date().optional(),
   observacoes: z.string().trim().max(500).optional(),
 });

@@ -1,3 +1,4 @@
+import { valorPositivoSchema } from "@/lib/money";
 import { z } from "zod";
 import { dividaRepository } from "@/repositories/dividaRepository";
 import { simularQuitacaoAntecipada } from "@/services/dividas/simulacaoQuitacaoService";
@@ -15,7 +16,7 @@ export const criarDividaSchema = z.object({
   valorAtual: dinheiro,
   taxaJurosMensal: z.number().nonnegative("Taxa de juros não pode ser negativa.").max(100),
   parcelasRestantes: z.number().int().positive().optional(),
-  valorParcela: z.number().positive().optional(),
+  valorParcela: valorPositivoSchema.optional(),
   dataContratacao: z.coerce.date(),
   observacoes: z.string().trim().max(500).optional(),
 });
@@ -30,7 +31,7 @@ export const atualizarDividaSchema = z.object({
   motivoAtualizacao: z.string().trim().max(500).optional(),
   taxaJurosMensal: z.number().nonnegative().max(100).optional(),
   parcelasRestantes: z.number().int().positive().optional(),
-  valorParcela: z.number().positive().optional(),
+  valorParcela: valorPositivoSchema.optional(),
   observacoes: z.string().trim().max(500).optional(),
 });
 

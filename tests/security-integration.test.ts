@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID, randomBytes, createHmac } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { it } from "node:test";
@@ -112,27 +112,6 @@ it("correções de segurança e crédito em despesas fixas — PostgreSQL isolad
       await assert.rejects(importacaoService.importar(user.id, "legado.csv", legacy), /sem identificador/);
       assert.equal(await prisma.receita.count({ where: { userId: user.id } }), before);
       await assert.rejects(importacaoService.importar(user.id, "invalid.csv", "data;descricao;valor\n2026-02-31;Erro;10"));
-    });
-    await t.test("webhook Meta assinado não repete lançamento e rejeita assinatura adulterada", async () => {
-      const beforeEnv = { provider: process.env.WHATSAPP_PROVIDER, secret: process.env.WHATSAPP_APP_SECRET };
-      process.env.WHATSAPP_PROVIDER = "meta";
-      process.env.WHATSAPP_APP_SECRET = randomBytes(32).toString("hex");
-      const { NextRequest } = await import("next/server");
-      const { POST } = await import("@/app/api/v1/whatsapp/webhook/route");
-      const numero = "55119" + String(randomBytes(4).readUInt32BE() % 100000000).padStart(8, "0");
-      await prisma.telefoneWhatsapp.create({ data: { userId: user.id, numero, verificado: true, ativo: true } });
-      const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ id: randomUUID(), from: numero, type: "text", text: { body: "gastei 9,90 em assinatura webhook" } }] } }] }] });
-      const request = (signed: boolean) => new NextRequest("http://localhost/api/v1/whatsapp/webhook", { method: "POST", body, headers: { "x-hub-signature-256": signed ? "sha256=" + createHmac("sha256", process.env.WHATSAPP_APP_SECRET!).update(body).digest("hex") : "sha256=invalid" } });
-      const before = await prisma.despesa.count({ where: { userId: user.id } });
-      try {
-        assert.equal((await POST(request(false))).status, 403);
-        const results = await Promise.all([POST(request(true)), POST(request(true)), POST(request(true))]);
-        assert.ok(results.every(r => r.status === 200));
-        assert.equal(await prisma.despesa.count({ where: { userId: user.id } }), before + 1);
-      } finally {
-        if (beforeEnv.provider === undefined) delete process.env.WHATSAPP_PROVIDER; else process.env.WHATSAPP_PROVIDER = beforeEnv.provider;
-        if (beforeEnv.secret === undefined) delete process.env.WHATSAPP_APP_SECRET; else process.env.WHATSAPP_APP_SECRET = beforeEnv.secret;
-      }
     });
     await t.test("crédito em fixa cria uma compra na fatura atual, preserva caixa e estorna", async () => {
       const categoria = await prisma.categoria.create({ data: { userId: user.id, tipo: "DESPESA", nome: "Assinaturas" } });

@@ -1,11 +1,8 @@
-import { cache } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
 import { calcularEvolucaoFinanceira, type MesFinanceiro } from "./saudeFinanceira";
 import { calcularProgressoDivida } from "@/services/dividas/progressoDivida";
 import { despesaFixaService } from "@/services/despesasFixas/despesaFixaService";
 import { dataHojeBrasil } from "@/services/financeiro/saldoService";
-
-const TTL_CACHE_MS = 60_000;
 
 export type IndicadoresDashboard = {
   despesasFixas: { previsto: number; pago: number; pendente: number; atrasadas: number; quantidade: number };
@@ -29,13 +26,7 @@ function calcularVariacaoPercentual(atual: number, anterior: number): number | n
 export const dashboardService = {
   async getIndicadores(userId: string): Promise<IndicadoresDashboard> {
     const hoje = dataHojeBrasil();
-    const cacheKey = `dashboard:${userId}:${hoje.toISOString().slice(0, 10)}`;
-    const emCache = cache.get<IndicadoresDashboard>(cacheKey);
     const fixasPromise = despesaFixaService.listar(userId, hoje.toISOString().slice(0, 7));
-    if (emCache) {
-      const fixas = await fixasPromise;
-      return { ...emCache, saldoAtual: fixas.saldoAtual, despesasFixas: fixas.resumo };
-    }
 
     const [
       fixas,
@@ -76,7 +67,6 @@ export const dashboardService = {
       },
     };
 
-    cache.set(cacheKey, indicadores, TTL_CACHE_MS);
     return indicadores;
   },
 };
