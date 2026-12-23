@@ -15,7 +15,6 @@ indicadores de saúde financeira.
 - relatórios por período com exportação em PDF e Excel;
 - importação de arquivos OFX e CSV com detecção de duplicidade;
 - PWA responsivo com shell público para indisponibilidade de rede;
-- WhatsApp via gateway OpenWA externo, com vínculo de telefone, comandos e proteção contra lançamentos duplicados;
 - base preparada para Open Finance, ainda sem provedor bancário real.
 
 ## Tecnologias
@@ -159,7 +158,6 @@ npm run build
 
 O plano de evolução e os riscos conhecidos estão em `docs/ROADMAP.md`.
 O passo a passo para publicar o sistema está em `docs/PUBLICACAO.md`.
-O mesmo guia inclui a instalação do OpenWA e os arquivos de `deploy/openwa/`.
 
 ## Produção
 
@@ -172,15 +170,9 @@ Os valores de conexão e autenticação são configurados somente nos ambientes
 protegidos. O repositório contém apenas os nomes das variáveis necessárias.
 # Planejamento de despesas fixas
 
-Em **Despesas fixas → Editar**, configure o percentual anual (0 desativa), o primeiro mês de reajuste e os lembretes pelo WhatsApp. O valor cadastrado é a base anterior ao primeiro reajuste; o percentual é aplicado nesse mês e a cada 12 meses, de forma composta, arredondando centavos a cada aniversário. Não há busca automática de IPCA/IGP-M. Os pagamentos preservam seu valor previsto histórico.
+Em **Despesas fixas → Editar**, configure o percentual anual (0 desativa) e o primeiro mês de reajuste. O valor cadastrado é a base anterior ao primeiro reajuste; o percentual é aplicado nesse mês e a cada 12 meses, de forma composta, arredondando centavos a cada aniversário. Não há busca automática de IPCA/IGP-M. Os pagamentos preservam seu valor previsto histórico.
 
 A previsão mostra o mês atual e os 11 seguintes, com total, valores previstos, pagos e pendentes. Inclui reajustes e exclui despesas pausadas/não iniciadas, preservando pagamentos já feitos. Não projeta receitas, cartões ou despesas variáveis e não altera o caixa.
-
-O cron `/api/cron/despesas-fixas` executa diariamente às 12h UTC (9h de Brasília, com variação de até uma hora no plano Hobby). Configure `CRON_SECRET` como segredo aleatório de produção antes de publicar. O endpoint recusa chamadas sem o Bearer correto. Referências: [autenticação e concorrência](https://vercel.com/docs/cron-jobs/manage-cron-jobs), [limites do agendamento](https://vercel.com/docs/cron-jobs/usage-and-pricing).
-
-Lembretes são opt-in por despesa, de 0 a 7 dias antes do vencimento, somente para telefone ativo/verificado. A janela inclui o dia do vencimento, permitindo agendamento posterior ao cadastro e atravessando viradas de mês. Pagas, pausadas e ainda não iniciadas são ignoradas. Cada despesa/competência possui uma reserva única persistente, compartilhando a trava de edição/pagamento. Após reservar, há uma única tentativa: resposta bem-sucedida marca `ENVIADO`; erro/timeout marca `NAO_CONFIRMADO`; interrupção pode deixar `EM_ENVIO`. Nos dois últimos casos a interface informa envio sem confirmação e **não há repetição automática**, pois o gateway pode ter aceitado a mensagem antes de falhar a resposta. `ENVIADO` significa aceito pelo gateway, não confirmação de leitura no celular. Uma pequena corrida com um pagamento posterior à reserva é tratada no texto do lembrete (“se acabou de pagar, desconsidere”).
-
-Com OpenWA local, computador, Docker, sessão WhatsApp, gateway e túnel precisam continuar funcionando. Túnel temporário pode mudar de URL ao reiniciar; atualize `OPENWA_BASE_URL` e publique novamente. Cada execução tem orçamento de 40 segundos antes de iniciar outra tentativa (timeout de envio: 8 segundos; função: 60 segundos). Execuções incompletas retornam `incompleto: true`; monitore os logs caso a quantidade de contas cresça. Os testes usam transporte falso e PostgreSQL local, sem enviar mensagens reais.
 
 ## Pagamento de parcelas de financiamento
 
@@ -209,3 +201,29 @@ Classificações de categorias ou itens são persistentes e isoladas por titular
 O cadastro contratual pode conter `encargosAtraso` com multa fixa, taxa por 30 dias e fonte. O modal consulta uma prévia autenticada ao trocar parcela/data, exibe principal, atraso, multa, juros e total, e atualiza o saldo após pagar. Para essa estimativa, juros = principal × taxa/100 × dias corridos/30, arredondados no final; a multa ocorre uma vez e apenas após o vencimento. Não soma novamente a taxa normal do financiamento. Sem regra ou vencimento, mantém valor manual; não presume taxas de outro contrato. É possível usar o valor do boleto atualizado manualmente. A estimativa não garante o valor de cobrança bancária, que pode considerar critérios adicionais.
 
 No modo automático o servidor recalcula dentro da transação de pagamento e rejeita total desatualizado. O cálculo e a opção automático/manual ficam na auditoria; o valor final gera a saída de caixa. Alterar a prévia ou cadastrar regras não registra pagamento. Datas inválidas/futuras, parcela de outro titular, pagamentos repetidos e histórico anterior continuam protegidos.
+
+## Correções e retirada do WhatsApp — 23/12/2026
+
+O módulo WhatsApp, seus webhooks, configurações de lembrete e cron foram removidos.
+Os lançamentos existentes e tabelas históricas são preservados; estas últimas
+ficam ignoradas no Prisma Client. Não há exclusão de dados nem migração destrutiva.
+Após atualizar, execute npm ci para gerar o cliente correspondente ao schema.
+
+Recorrências preservam o dia original quando possível e geram 12 ocorrências,
+incluindo a primeira, sem extensão automática. A interface informa esse limite.
+Metas recalculam conclusão ao criar/editar, com serialização junto dos aportes.
+Valores monetários corrigidos aceitam centavos e o teto de 9.999.999.999,99.
+O dashboard consulta os dados atuais sem manter histórico em cache por processo.
+
+### Testes com banco e navegador
+
+Use exclusivamente PostgreSQL local com banco financeops_test. Defina DATABASE_URL,
+DIRECT_URL e TEST_DATABASE_URL para essa conexão antes de executar db:deploy.
+DIRECT_URL prevalece nas migrações, portanto também deve apontar para o banco local.
+Execute npm test, npm run build, npx playwright install chromium e npm run test:e2e.
+Os testes E2E recusam banco não local e iniciam servidor próprio na porta 3107;
+use uma instância dedicada, sem outro teste concorrente no mesmo banco.
+O E2E desativa o provedor de e-mail e verifica cadastro com entrada automática,
+login, foco dos modais, pagamento, estorno e ausência das rotas removidas em
+desktop e celular. Os testes de integração cobrem a confirmação opcional com
+envio simulado; não substituem um teste de entrega real. O CI executa estes testes após o build.

@@ -13,13 +13,13 @@ const MESES_POR_FREQUENCIA: Record<FrequenciaRecorrencia, number> = {
   ANUAL: 12,
 };
 
-function proximaData(data: Date, frequencia: FrequenciaRecorrencia): Date {
+function dataDaOcorrencia(data: Date, frequencia: FrequenciaRecorrencia, indice: number): Date {
   if (frequencia === "SEMANAL") {
     const proxima = new Date(data);
-    proxima.setDate(proxima.getDate() + 7);
+    proxima.setDate(proxima.getDate() + 7 * indice);
     return proxima;
   }
-  return adicionarMesesPreservandoDia(data, MESES_POR_FREQUENCIA[frequencia]);
+  return adicionarMesesPreservandoDia(data, MESES_POR_FREQUENCIA[frequencia] * indice);
 }
 
 /**
@@ -32,10 +32,8 @@ export function gerarDatasRecorrencia(
   quantidadeOcorrencias: number = HORIZONTE_OCORRENCIAS_RECORRENCIA,
 ): Date[] {
   const datas: Date[] = [dataInicial];
-  let atual = dataInicial;
   for (let i = 1; i < quantidadeOcorrencias; i++) {
-    atual = proximaData(atual, frequencia);
-    datas.push(atual);
+    datas.push(dataDaOcorrencia(dataInicial, frequencia, i));
   }
   return datas;
 }

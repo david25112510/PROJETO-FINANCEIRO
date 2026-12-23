@@ -139,21 +139,6 @@ export function IconEscudo({ className = "" }: IconProps) {
   );
 }
 
-export function IconWhatsapp({ className = "" }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
-      <path
-        d="M12 3.5a8 8 0 0 0-6.9 12l-1 3.5 3.6-1a8 8 0 1 0 4.3-14.5Z"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9 9.3c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .5.4.2.5.6 1.5.6 1.6.1.1.1.3 0 .4-.1.2-.2.3-.3.5-.2.2-.3.3-.1.6.5.8 1 1.4 1.7 1.8.2.1.4.1.5-.1.2-.2.6-.7.8-.9.1-.2.3-.2.5-.1.5.2 1.4.7 1.6.8.2.1.3.1.4.3.1.3.1.9-.2 1.4-.4.5-1.3.9-1.9.9-.9 0-1.9-.3-3.2-1.3-1.7-1.3-2.8-3-3-3.4-.2-.3-.7-1.2-.7-1.9 0-.9.4-1.3.6-1.5Z"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
-  );
-}
 
 export function IconSearch({ className = "" }: IconProps) {
   return (

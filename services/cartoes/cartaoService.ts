@@ -1,7 +1,7 @@
+import { valorPositivoSchema } from "@/lib/money";
 import { z } from "zod";
 import { cartaoRepository } from "@/repositories/cartaoRepository";
 import { faturaRepository } from "@/repositories/faturaRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
 import { prisma } from "@/lib/prisma";
 import { cache } from "@/lib/cache";
 import { determinarCiclo } from "./faturaCicloService";
@@ -11,7 +11,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 export const criarCartaoSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(40),
   bandeira: z.string().trim().max(30).optional(),
-  limite: z.number().positive("Limite deve ser maior que zero."),
+  limite: valorPositivoSchema,
   diaFechamento: z.number().int().min(1).max(31),
   diaVencimento: z.number().int().min(1).max(31),
   cor: z.string().trim().max(9).optional(),
@@ -22,7 +22,7 @@ export type CriarCartaoDto = z.infer<typeof criarCartaoSchema>;
 export const atualizarCartaoSchema = z.object({
   nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(40).optional(),
   bandeira: z.string().trim().max(30).optional(),
-  limite: z.number().positive("Limite deve ser maior que zero.").optional(),
+  limite: valorPositivoSchema.optional(),
   diaFechamento: z.number().int().min(1).max(31).optional(),
   diaVencimento: z.number().int().min(1).max(31).optional(),
   cor: z.string().trim().max(9).optional(),
@@ -66,10 +66,11 @@ export const cartaoService = {
 
   async criar(userId: string, input: CriarCartaoDto) {
     const dados = criarCartaoSchema.parse(input);
-    const cartao = await cartaoRepository.create({ userId, ...dados });
-
-    await auditLogRepository.create({ userId, action: "CREATE", entity: "Cartao", entityId: cartao.id });
-    return cartao;
+    return prisma.$transaction(async tx => {
+      const cartao = await tx.cartao.create({ data: { userId, ...dados } });
+      await tx.auditLog.create({ data: { userId, action: "CREATE", entity: "Cartao", entityId: cartao.id } });
+      return cartao;
+    });
   },
 
   async atualizar(id: string, userId: string, input: AtualizarCartaoDto) {

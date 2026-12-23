@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/Button";
 import type { ApiResponse } from "@/lib/api-response";
@@ -9,6 +10,7 @@ import type { SafeUser } from "@/services/auth/authService";
 
 export function CadastroForm() {
   const router = useRouter();
+  const [contaCriada, setContaCriada] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,20 +37,39 @@ export function CadastroForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, password }),
       });
-      const body: ApiResponse<{ user: SafeUser }> = await response.json();
+      const body: ApiResponse<{ user: SafeUser; requerConfirmacaoEmail: boolean; emailEnviado: boolean; message: string }> = await response.json();
 
-      if (!body.sucesso) {
+      if (!body.sucesso || !body.dados) {
         setFormError(body.erro?.mensagem ?? "Não foi possível criar sua conta. Tente novamente.");
         return;
       }
 
-      router.replace("/dashboard");
-      router.refresh();
+      if (!body.dados.requerConfirmacaoEmail) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+      setContaCriada(body.dados.message);
+      setPassword("");
+      setConfirmarSenha("");
     } catch {
       setFormError("Falha de conexão. Verifique sua internet e tente novamente.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (contaCriada) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p role="status" className="rounded-lg bg-aqua-50 px-3.5 py-3 text-sm text-graphite-700">
+          {contaCriada}
+        </p>
+        <p className="text-center text-sm text-graphite-500">
+          Não recebeu? <Link href="/confirmar-email" className="font-medium text-navy-600 hover:underline">Reenviar link de confirmação</Link>
+        </p>
+      </div>
+    );
   }
 
   return (

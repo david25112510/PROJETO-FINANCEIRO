@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 
 // Regressão estática (sem banco): garante que o DELETE de despesa por id
@@ -20,12 +21,24 @@ describe("exclusão de despesa pelo agente", () => {
     assert.match(antesDoDelete, /getCurrentUser\(\)/);
   });
 
-  it("serviço só exclui despesa do próprio usuário e grava audit log", () => {
-    const servico = readFileSync("services/financeiro/despesaService.ts", "utf8");
-    const excluir = servico.slice(servico.indexOf("async excluir"));
-    assert.match(excluir, /despesaRepository\.findById\(id, userId\)/);
-    assert.match(excluir, /NotFoundError\("Despesa não encontrada\."\)/);
-    assert.match(excluir, /despesaRepository\.delete\(id, userId\)/);
-    assert.match(excluir, /action: "DELETE"/);
+  it("serviço só exclui despesa do próprio usuário e grava audit log", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    assert.ok(["localhost", "127.0.0.1"].includes(url.hostname) && url.pathname === "/financeops_test");
+    process.env.DATABASE_URL = url.toString();
+    const { prisma } = await import("@/lib/prisma");
+    const { despesaService } = await import("@/services/financeiro/despesaService");
+    const user = await prisma.user.create({ data: { name: "Teste exclusão", email: randomUUID()+"@example.test", passwordHash: "test" } });
+    try {
+      const despesa = await prisma.despesa.create({ data: { userId: user.id, descricao: "Teste", valor: 10, data: new Date() } });
+      await assert.rejects(despesaService.excluir(despesa.id, "outro"), /não encontrada/);
+      assert.ok(await prisma.despesa.findUnique({ where: { id: despesa.id } }));
+      assert.equal(await prisma.auditLog.count({ where: { entityId: despesa.id, action: "DELETE" } }), 0);
+      await despesaService.excluir(despesa.id, user.id);
+      assert.equal(await prisma.despesa.findUnique({ where: { id: despesa.id } }), null);
+      assert.equal(await prisma.auditLog.count({ where: { userId: user.id, entityId: despesa.id, action: "DELETE" } }), 1);
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.$disconnect();
+    }
   });
 });

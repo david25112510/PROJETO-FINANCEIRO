@@ -1,5 +1,5 @@
 import { consentimentoOpenFinanceRepository } from "@/repositories/consentimentoOpenFinanceRepository";
-import { auditLogRepository } from "@/repositories/auditLogRepository";
+import { prisma } from "@/lib/prisma";
 import { ValidationError } from "@/lib/errors";
 
 export type StatusConsentimento = {
@@ -43,14 +43,30 @@ export const openFinanceService = {
   },
 
   async concederConsentimento(userId: string): Promise<StatusConsentimento> {
-    const consentimento = await consentimentoOpenFinanceRepository.conceder(userId);
-    await auditLogRepository.create({ userId, action: "CONSENTIMENTO_CONCEDIDO", entity: "OpenFinance" });
+    const agora = new Date();
+    const consentimento = await prisma.$transaction(async tx => {
+      const c = await tx.consentimentoOpenFinance.upsert({
+        where: { userId },
+        create: { userId, consentido: true, consentidoEm: agora },
+        update: { consentido: true, consentidoEm: agora, revogadoEm: null },
+      });
+      await tx.auditLog.create({ data: { userId, action: "CONSENTIMENTO_CONCEDIDO", entity: "OpenFinance" } });
+      return c;
+    });
     return serializar(consentimento);
   },
 
   async revogarConsentimento(userId: string): Promise<StatusConsentimento> {
-    const consentimento = await consentimentoOpenFinanceRepository.revogar(userId);
-    await auditLogRepository.create({ userId, action: "CONSENTIMENTO_REVOGADO", entity: "OpenFinance" });
+    const agora = new Date();
+    const consentimento = await prisma.$transaction(async tx => {
+      const c = await tx.consentimentoOpenFinance.upsert({
+        where: { userId },
+        create: { userId, consentido: false, revogadoEm: agora },
+        update: { consentido: false, revogadoEm: agora },
+      });
+      await tx.auditLog.create({ data: { userId, action: "CONSENTIMENTO_REVOGADO", entity: "OpenFinance" } });
+      return c;
+    });
     return serializar(consentimento);
   },
 

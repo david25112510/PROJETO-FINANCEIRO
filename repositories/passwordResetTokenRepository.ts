@@ -19,7 +19,7 @@ export const passwordResetTokenRepository = {
     });
   },
 
-  async resetPassword(tokenHash: string, passwordHash: string): Promise<string | null> {
+  async resetPassword(tokenHash: string, passwordHash: string, ipAddress?: string | null): Promise<string | null> {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
       const token = await tx.passwordResetToken.findFirst({
@@ -43,6 +43,9 @@ export const passwordResetTokenRepository = {
         data: { revokedAt: now },
       });
       await tx.loginPendente.deleteMany({ where: { userId: token.userId } });
+      await tx.auditLog.create({
+        data: { userId: token.userId, action: "SENHA_RECUPERADA", entity: "User", entityId: token.userId, ipAddress },
+      });
 
       return token.userId;
     });

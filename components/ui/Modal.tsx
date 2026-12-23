@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { IconClose } from "@/components/ui/icons";
 
@@ -25,40 +25,61 @@ const larguraPorTamanho = {
  * Usado para criação/edição rápida de lançamentos.
  */
 export function Modal({ open, onClose, title, children, footer, size = "md" }: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    if (!open) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    // Native modal dialogs make the background inert and contain keyboard focus.
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-modal-panel] button")?.focus();
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5">
+    <dialog ref={dialogRef} aria-labelledby={titleId}
+      tabIndex={-1}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const dialog = event.currentTarget;
+        const items = Array.from(dialog.querySelectorAll<HTMLElement>(
+          'button, a[href], input, select, textarea, [tabindex]',
+        )).filter(item => item.tabIndex >= 0 && !item.matches(":disabled") && item.getClientRects().length > 0);
+        const first = items[0], last = items.at(-1);
+        if (!first) { event.preventDefault(); dialog.focus(); return; }
+        const current = document.activeElement;
+        if (event.shiftKey && (current === first || !items.includes(current as HTMLElement))) {
+          event.preventDefault(); last?.focus();
+        } else if (!event.shiftKey && (current === last || !items.includes(current as HTMLElement))) {
+          event.preventDefault(); first.focus();
+        }
+      }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-transparent p-0 text-graphite-900 backdrop:bg-transparent">
+    <div className="flex h-full items-end justify-center sm:items-center sm:p-5">
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Fechar modal"
         onClick={onClose}
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
       />
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-titulo"
+        data-modal-panel
         className={`relative flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-3xl border border-graphite-200 bg-surface/95 shadow-[0_35px_100px_-25px_rgba(7,16,29,.75),0_0_0_1px_rgba(6,182,212,.08)] backdrop-blur-xl sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-3xl ${larguraPorTamanho[size]}`}
       >
         <div className="relative flex shrink-0 items-center justify-between overflow-hidden border-b border-graphite-100 bg-[linear-gradient(120deg,#0d1521,#0a111c)] px-4 py-3.5 sm:px-6 sm:py-4">
           <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-aqua-500 to-navy-500" />
-          <h2 id="modal-titulo" className="text-base font-semibold text-graphite-900">
+          <h2 id={titleId} className="text-base font-semibold text-graphite-900">
             {title}
           </h2>
           <button
@@ -79,7 +100,8 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }: M
           </div>
         )}
       </div>
-    </div>,
+    </div>
+    </dialog>,
     document.body,
   );
 }
