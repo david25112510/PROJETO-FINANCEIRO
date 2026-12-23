@@ -223,7 +223,7 @@ DIRECT_URL prevalece nas migrações, portanto também deve apontar para o banco
 Execute npm test, npm run build, npx playwright install chromium e npm run test:e2e.
 Os testes E2E recusam banco não local e iniciam servidor próprio na porta 3107;
 use uma instância dedicada, sem outro teste concorrente no mesmo banco.
-O transporte de e-mail E2E grava mensagens locais em test-results/mailbox e não
-contata o Resend. Verifica cadastro, confirmação, login, foco dos modais, pagamento,
-estorno e ausência das rotas removidas em desktop e celular. Não substitui teste
-de entrega real. O CI executa estes testes após o build.
+O E2E desativa o provedor de e-mail e verifica cadastro com entrada automática,
+login, foco dos modais, pagamento, estorno e ausência das rotas removidas em
+desktop e celular. Os testes de integração cobrem a confirmação opcional com
+envio simulado; não substituem um teste de entrega real. O CI executa estes testes após o build.

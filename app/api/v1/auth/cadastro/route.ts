@@ -1,3 +1,6 @@
+import { exigeConfirmacaoEmail } from "@/lib/email-confirmation-policy";
+import { authService } from "@/services/auth/authService";
+import { SESSION_COOKIE_NAME } from "@/lib/constants";
 import { userService } from "@/services/auth/userService";
 import { emailConfirmationService } from "@/services/auth/emailConfirmationService";
 import { createApiHandler } from "@/lib/api-handler";
@@ -16,11 +19,27 @@ export const POST = createApiHandler(async (req) => {
     return fail("MUITAS_TENTATIVAS", "Muitas tentativas de cadastro. Tente novamente mais tarde.", 429);
   }
 
-  if (!emailConfirmationService.configurado()) {
+  if (exigeConfirmacaoEmail() && !emailConfirmationService.configurado()) {
     return fail("CONFIRMACAO_NAO_CONFIGURADA", "Cadastro temporariamente indisponível. Tente novamente mais tarde.", 503);
   }
   const body = await req.json();
   const user = await userService.createUser(body, null);
+
+  if (!exigeConfirmacaoEmail()) {
+    const resultado = await authService.login(body.email, body.password, meta);
+    if (resultado.requerTotp) {
+      return fail("CADASTRO_INCOMPLETO", "Não foi possível concluir o cadastro. Tente entrar novamente.", 500);
+    }
+    const response = ok({ user, requerConfirmacaoEmail: false });
+    response.cookies.set(SESSION_COOKIE_NAME, resultado.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      expires: resultado.expiresAt,
+    });
+    return response;
+  }
 
   const baseUrl = process.env.APP_BASE_URL || new URL(req.url).origin;
   const emailEnviado = await emailConfirmationService.solicitarParaUsuario(user, baseUrl);

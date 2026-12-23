@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID, createHash } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { prisma } from "../lib/prisma";
 
 test.afterAll(async () => { await prisma.$disconnect(); });
@@ -14,7 +12,6 @@ test.beforeEach(async () => {
 test("cadastro, login, foco modal, lançamento, pagamento e estorno sem WhatsApp", async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.test`;
   const password = "TesteLocalSeguro123!";
-  const mailbox = path.resolve("test-results/mailbox", encodeURIComponent(email) + ".json");
   let userId: string | undefined;
   try {
     await page.goto("/criar-conta");
@@ -23,21 +20,11 @@ test("cadastro, login, foco modal, lançamento, pagamento e estorno sem WhatsApp
     await page.getByLabel("Senha", { exact: true }).fill(password);
     await page.getByLabel("Confirmar senha", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Conta criada");
+    await expect(page).toHaveURL(/\/dashboard$/);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     userId = user.id;
     expect(user.emailVerifiedAt).toBeNull();
-    await page.goto("/login");
-    await page.getByLabel("E-mail", { exact: true }).fill(email);
-    await page.getByLabel("Senha", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: /Confirme seu e-mail/ })).toBeVisible();
-    // Link real com transporte falso: nenhum e-mail sai do ambiente de teste.
-    const message = JSON.parse(fs.readFileSync(mailbox, "utf8"));
-    const confirmationUrl = message.text.match(/http:\/\/localhost:3107\/confirmar-email\?token=[A-Za-z0-9_-]+/)[0];
-    await page.goto(confirmationUrl);
-    await page.getByRole("button", { name: "Confirmar e-mail", exact: true }).click();
-    await expect(page.getByText(/E-mail confirmado/i)).toBeVisible();
+    await page.context().clearCookies();
     await page.goto("/login");
     await page.getByLabel("E-mail", { exact: true }).fill(email);
     await page.getByLabel("Senha", { exact: true }).fill(password);
@@ -102,7 +89,6 @@ test("cadastro, login, foco modal, lançamento, pagamento e estorno sem WhatsApp
     await page.getByRole("dialog").getByLabel("Repetição", { exact: true }).selectOption("recorrente");
     await expect(page.getByRole("dialog").getByText(/12 ocorrências/)).toBeVisible();
   } finally {
-    if (fs.existsSync(mailbox)) fs.unlinkSync(mailbox);
     if (!userId) userId = (await prisma.user.findUnique({ where: { email } }))?.id;
     if (userId) {
       await prisma.pagamentoDespesaFixa.deleteMany({ where: { despesaFixa: { userId } } });

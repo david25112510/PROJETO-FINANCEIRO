@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +9,7 @@ import type { ApiResponse } from "@/lib/api-response";
 import type { SafeUser } from "@/services/auth/authService";
 
 export function CadastroForm() {
+  const router = useRouter();
   const [contaCriada, setContaCriada] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,6 +44,11 @@ export function CadastroForm() {
         return;
       }
 
+      if (!body.dados.requerConfirmacaoEmail) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
       setContaCriada(body.dados.message);
       setPassword("");
       setConfirmarSenha("");

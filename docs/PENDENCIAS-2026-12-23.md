@@ -155,3 +155,7 @@ Não foi feita navegação autenticada, teste de carga, auditoria exaustiva de
 segurança ou comprovação dos controles operacionais. Lint/build aprovados e testes
 unitários verdes não substituem a validação integrada nem comprovam a saúde da
 produção. Esta descrição refere-se ao diagnóstico inicial; consulte a atualização acima para a implementação posterior.
+
+## Compatibilidade do cadastro na publicação
+
+Cadastro mantém entrada automática, sem depender de provedor de e-mail. A confirmação obrigatória exige ativação explícita com `REQUIRE_EMAIL_CONFIRMATION=true` e permanece desativada em produção. Contas bancárias, transferências e conciliação ficam para outra etapa.

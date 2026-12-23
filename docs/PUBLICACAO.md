@@ -2,8 +2,7 @@
 
 O FinanceOps foi preparado para ser publicado na Vercel com PostgreSQL no
 Neon. O cadastro público está disponível em `/criar-conta`; qualquer pessoa
-pode criar uma conta com nome, e-mail e senha forte. O cadastro exige
-confirmação de e-mail antes do primeiro login. Cada usuário acessa os próprios dados financeiros.
+pode criar uma conta com nome, e-mail e senha forte. Por padrão, o cadastro inicia a sessão automaticamente, sem exigir confirmação de e-mail. Cada usuário acessa os próprios dados financeiros.
 
 ## Ambiente de produção
 
@@ -31,9 +30,10 @@ produção:
 - `DATABASE_URL`;
 - `DIRECT_URL`;
 - `SESSION_SECRET`, com pelo menos 32 caracteres aleatórios;
-- `APP_BASE_URL=https://projeto-financeiro-amber.vercel.app`;
-- `RESEND_API_KEY`, chave da API do Resend;
-- `EMAIL_FROM`, remetente em um domínio verificado no Resend;
+- `APP_BASE_URL=https://projeto-financeiro-amber.vercel.app` (para links por e-mail);
+- `RESEND_API_KEY`, chave da API do Resend (opcional para envio de e-mails);
+- `EMAIL_FROM`, remetente em um domínio verificado no Resend (opcional);
+- `REQUIRE_EMAIL_CONFIRMATION=false` (padrão mesmo quando ausente);
 - `LOG_LEVEL=info`.
 
 Marque `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` e `RESEND_API_KEY` como variáveis sensíveis.
@@ -57,8 +57,7 @@ npm run db:seed
 O seed não possui senha padrão e recusa senhas com menos de 12 caracteres. Se
 o e-mail já existir, ele não altera a conta nem a senha. O seed é opcional: uma
 conta também pode ser criada pela página pública `/criar-conta`, que exige pelo
-menos 8 caracteres, uma letra maiúscula, uma minúscula e um número. O cadastro
-envia um link de confirmação; após confirmar, entre pela tela de login. As tentativas são limitadas por endereço IP.
+menos 8 caracteres, uma letra maiúscula, uma minúscula e um número. O cadastro inicia a sessão e abre o dashboard. As tentativas são limitadas por endereço IP.
 
 ## 4. Publicação
 
@@ -75,7 +74,7 @@ Depois da publicação, confirme:
 5. uma receita de teste pode ser criada e excluída;
 6. a autenticação em dois fatores pode ser ativada na página de segurança.
 
-Valide o recebimento e o consumo único do link de confirmação de e-mail. Não crie uma conta de teste em
+A confirmação obrigatória só é habilitada com `REQUIRE_EMAIL_CONFIRMATION=true`, após configurar e validar o envio. Essa opção também bloqueia usuários existentes ainda não verificados; planeje a transição antes de ativá-la. Nesse modo, valide o recebimento e o consumo único do link. Não crie uma conta de teste em
 produção sem um endereço controlado e uma decisão de removê-la depois.
 
 ### Recuperação de senha

@@ -1,3 +1,4 @@
+import { exigeConfirmacaoEmail } from "@/lib/email-confirmation-policy";
 import type { User } from "@prisma/client";
 import { userRepository } from "@/repositories/userRepository";
 import { sessionRepository } from "@/repositories/sessionRepository";
@@ -65,7 +66,7 @@ export const authService = {
     }
 
     // Só revelado após senha correta: não enumera e-mails cadastrados.
-    if (!user.emailVerifiedAt) {
+    if (exigeConfirmacaoEmail() && !user.emailVerifiedAt) {
       throw new UnauthorizedError(
         "Confirme seu e-mail para entrar. Verifique sua caixa de entrada ou solicite um novo link de confirmação.",
         "EMAIL_NAO_CONFIRMADO",
@@ -95,7 +96,7 @@ export const authService = {
   async validateSession(token: string): Promise<SafeUser | null> {
     const tokenHash = sessionTokenService.hash(token);
     const session = await sessionRepository.findActiveByTokenHashWithUser(tokenHash);
-    if (!session || !session.user.emailVerifiedAt) return null;
+    if (!session || (exigeConfirmacaoEmail() && !session.user.emailVerifiedAt)) return null;
     return toSafeUser(session.user);
   },
 };

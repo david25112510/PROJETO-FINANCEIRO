@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import path from "node:path";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl) throw new Error("E2E exige TEST_DATABASE_URL para um PostgreSQL local isolado.");
@@ -14,8 +13,9 @@ const testEnv = {
   DIRECT_URL: databaseUrl,
   SESSION_SECRET: "e2e-local-only-session-secret-1234567890",
   MFA_ENCRYPTION_KEY: "1".repeat(64),
-  RESEND_API_KEY: "e2e-fake-key-never-sent",
-  EMAIL_FROM: "teste@example.test",
+  REQUIRE_EMAIL_CONFIRMATION: "false",
+  RESEND_API_KEY: "",
+  EMAIL_FROM: "",
   APP_BASE_URL: "http://localhost:3107",
   TRUST_PROXY_HEADERS: "false",
   VERCEL: "",
@@ -36,7 +36,7 @@ export default defineConfig({
     command: "npm run start -- --port 3107",
     url: "http://localhost:3107/login",
     reuseExistingServer: false,
-    env: { ...testEnv, NODE_OPTIONS: `--require "${path.resolve("e2e/email-transport.cjs").replaceAll("\\", "/")}"` },
+    env: testEnv,
     timeout: 60_000,
   },
 });

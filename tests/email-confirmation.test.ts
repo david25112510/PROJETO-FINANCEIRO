@@ -33,6 +33,7 @@ it(
     );
 
     const originalFetch = globalThis.fetch;
+    const oldPolicy = process.env.REQUIRE_EMAIL_CONFIRMATION;
     const oldKey = process.env.RESEND_API_KEY;
     const oldFrom = process.env.EMAIL_FROM;
     const email = `${randomUUID()}@example.test`;
@@ -40,6 +41,13 @@ it(
     const user = await userService.createUser({ name: "Teste confirmação", email, password: senha }, null);
     try {
       assert.equal(user.emailVerifiedAt, null);
+      delete process.env.REQUIRE_EMAIL_CONFIRMATION;
+      const automatico = await authService.login(email, senha, {});
+      assert.equal(automatico.requerTotp, false);
+      if (automatico.requerTotp) throw new Error("Sessão esperada");
+      assert.ok(await authService.validateSession(automatico.token));
+      process.env.REQUIRE_EMAIL_CONFIRMATION = "true";
+      assert.equal(await authService.validateSession(automatico.token), null);
       await assert.rejects(
         authService.login(email, senha, {}),
         (error: unknown) => (error as { codigo?: string }).codigo === "EMAIL_NAO_CONFIRMADO",
@@ -94,6 +102,7 @@ it(
       const login = await authService.login(email, senha, {});
       assert.equal(login.requerTotp, false);
     } finally {
+      if (oldPolicy === undefined) delete process.env.REQUIRE_EMAIL_CONFIRMATION; else process.env.REQUIRE_EMAIL_CONFIRMATION = oldPolicy;
       globalThis.fetch = originalFetch;
       if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;
       if (oldFrom === undefined) delete process.env.EMAIL_FROM; else process.env.EMAIL_FROM = oldFrom;
