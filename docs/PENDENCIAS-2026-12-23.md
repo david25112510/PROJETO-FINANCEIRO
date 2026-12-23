@@ -7,7 +7,7 @@ corrigidos dependências, datas recorrentes, estado das metas, validação monet
 cache do dashboard e modais. Após integrar a master atual (tema escuro, calendário, simuladores e token do agente),
 a suíte com PostgreSQL passou com 91 testes, sem
 falhas ou testes ignorados. Os 2 cenários de navegador passaram (desktop e celular),
-incluindo cadastro, confirmação de e-mail com transporte falso, login, 40 passos
+incluindo cadastro com entrada automática sem provedor de e-mail, login, 40 passos
 de Tab/Shift+Tab, restauração de foco, pagamento/estorno e ausência dos endpoints
 retirados. O navegador também verifica criação, uso e revogação do token do agente.
 Lint, build e auditoria passaram; a auditoria indicou zero vulnerabilidades.
