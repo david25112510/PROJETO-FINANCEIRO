@@ -5,7 +5,7 @@ export function CategoriaBarList({ titulo, itens }: { titulo: string; itens: Ite
   const total = itens.reduce((soma, item) => soma + item.total, 0);
 
   return (
-    <div className="rounded-3xl border border-[#ece7f3] bg-surface p-5 shadow-sm">
+    <div className="rounded-3xl border border-[#1b2a3f] bg-surface p-5 shadow-sm">
       <h3 className="mb-4 text-sm font-semibold text-graphite-700">{titulo}</h3>
 
       {itens.length === 0 ? (

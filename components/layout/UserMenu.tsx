@@ -51,7 +51,7 @@ export function UserMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-graphite-200 bg-white py-1 shadow-lg"
+          className="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-graphite-200 bg-surface py-1 shadow-lg"
         >
           <div className="border-b border-graphite-100 px-3.5 py-2.5">
             <p className="text-sm font-medium text-graphite-900">{user.name}</p>

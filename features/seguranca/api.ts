@@ -64,3 +64,34 @@ export async function trocarSenha(senhaAtual: string, novaSenha: string) {
     }),
   );
 }
+
+export type ApiTokenDto = {
+  id: string;
+  nome: string;
+  prefixo: string;
+  ultimoUsoEm: string | null;
+  createdAt: string;
+};
+
+export type ApiTokenCriadoDto = ApiTokenDto & {
+  /** Texto puro — só vem nesta resposta, uma única vez. */
+  token: string;
+};
+
+export async function listarApiTokens() {
+  return json<ApiTokenDto[]>(await fetch("/api/v1/auth/tokens"));
+}
+
+export async function criarApiToken(nome: string) {
+  return json<ApiTokenCriadoDto>(
+    await fetch("/api/v1/auth/tokens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome }),
+    }),
+  );
+}
+
+export async function revogarApiToken(id: string) {
+  return json<null>(await fetch(`/api/v1/auth/tokens/${id}`, { method: "DELETE" }));
+}

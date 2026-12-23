@@ -15,7 +15,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-1 px-3">
       {NAV_GROUPS.map(group => <div key={group.label} className="mb-4">
-      <p className="px-3 pb-2 pt-3 text-xs font-medium text-[#8a7e99]">{group.label}</p>
+      <p className="px-3 pb-2 pt-3 text-xs font-medium text-[#8fa3ba]">{group.label}</p>
       {group.paths.map(path => NAV_ITEMS.find(item => item.href === path)!).map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
         const Icon = item.icon;
@@ -46,8 +46,8 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
             aria-current={isActive ? "page" : undefined}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? "border border-[#e6ddf4] bg-[#eee7f8] text-[#68449b]"
-                : "border border-transparent text-[#696173] hover:bg-[#f1edf7] hover:text-[#49355f]"
+                ? "border border-[#16405c] bg-[#0b2a3a] text-[#22d3ee]"
+                : "border border-transparent text-[#9fb0c3] hover:bg-[#111b29] hover:text-[#e9f0f8]"
             }`}
           >
             <Icon className="h-5 w-5 shrink-0" />

@@ -3,6 +3,7 @@
 import { DoisFatoresPainel } from "@/features/seguranca/components/DoisFatoresPainel";
 import { SessoesAtivasLista } from "@/features/seguranca/components/SessoesAtivasLista";
 import { TrocarSenhaForm } from "@/features/seguranca/components/TrocarSenhaForm";
+import { TokensAgentePainel } from "@/features/seguranca/components/TokensAgentePainel";
 
 export function SegurancaPage() {
   return (
@@ -15,6 +16,7 @@ export function SegurancaPage() {
       <TrocarSenhaForm />
       <DoisFatoresPainel />
       <SessoesAtivasLista />
+      <TokensAgentePainel />
     </div>
   );
 }

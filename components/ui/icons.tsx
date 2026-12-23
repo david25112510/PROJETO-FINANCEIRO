@@ -56,6 +56,37 @@ export function IconFinanciamentos({ className = "" }: IconProps) {
   );
 }
 
+export function IconCalendario({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" strokeLinecap="round" />
+      <circle cx="8.5" cy="14.5" r="0.8" fill="currentColor" />
+      <circle cx="12" cy="14.5" r="0.8" fill="currentColor" />
+      <circle cx="15.5" cy="14.5" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IconSimulador({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <path d="M4 4v16h16" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 15l4-5 3 3 5-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconPossoGastar({ className = "" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 10h16" strokeLinecap="round" />
+      <circle cx="16.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function IconMetas({ className = "" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={`${base} ${className}`} strokeWidth={1.8}>

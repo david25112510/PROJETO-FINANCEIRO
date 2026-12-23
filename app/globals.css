@@ -1,51 +1,70 @@
 @import "tailwindcss";
 
+/*
+ * FinanceOps — tema escuro tecnológico (2026-12-16)
+ * Fundo grafite/azul-noite, superfícies em camadas, acento ciano.
+ * Semântica: esmeralda = positivo/receita, âmbar = alerta,
+ * vermelho = negativo/atraso. Nenhum rosa/roxo de marca.
+ * Os nomes dos tokens foram mantidos: as telas existentes herdam
+ * o tema novo só pela troca dos valores abaixo.
+ */
 :root {
+  color-scheme: dark;
+
   /* Base */
-  --color-background: #f4f6f9;
-  --color-surface: #ffffff;
-  --color-foreground: #101828;
-  --color-panel: #fbfcfe;
+  --color-background: #060a12;
+  --color-surface: #0d1521;
+  --color-foreground: #e9f0f8;
+  --color-panel: #0a111c;
 
-  /* Azul escuro — cor de marca / ações primárias */
-  --color-navy-50: #eef2fa;
-  --color-navy-100: #d7e0f2;
-  --color-navy-300: #7f95c4;
-  --color-navy-500: #2c4a86;
-  --color-navy-600: #1e3868;
-  --color-navy-700: #16294f;
-  --color-navy-800: #101d3a;
-  --color-navy-900: #0b1526;
+  /* Ciano tecnológico — cor de marca / ações primárias.
+     50/100 = tints escuros de fundo/borda; 500–700 = acento e texto. */
+  --color-navy-50: #0b1c2c;
+  --color-navy-100: #a5e3f5;
+  --color-navy-200: #16405c;
+  --color-navy-300: #7dd3fc;
+  --color-navy-500: #06b6d4;
+  --color-navy-600: #0891b2;
+  --color-navy-700: #2fb9dd;
+  --color-navy-800: #0c4a5e;
+  --color-navy-900: #082733;
 
-  /* Cinza grafite — texto, bordas, superfícies neutras */
-  --color-graphite-50: #f7f8f9;
-  --color-graphite-100: #eceef1;
-  --color-graphite-200: #dbdfe4;
-  --color-graphite-300: #b9c0c9;
-  --color-graphite-400: #8b95a1;
-  --color-graphite-500: #626c78;
-  --color-graphite-600: #4a525c;
-  --color-graphite-700: #363c45;
-  --color-graphite-800: #23272e;
-  --color-graphite-900: #16181d;
+  /* Grafite azulado — superfícies, bordas e texto.
+     50–200 = fundos sutis e bordas; 300–500 = texto secundário;
+     600–900 = texto principal (claro sobre fundo escuro). */
+  --color-graphite-50: #111b29;
+  --color-graphite-100: #162233;
+  --color-graphite-200: #223349;
+  --color-graphite-300: #8fa3ba;
+  --color-graphite-400: #7d8ea3;
+  --color-graphite-500: #9fb0c3;
+  --color-graphite-600: #b8c6d8;
+  --color-graphite-700: #d3deeb;
+  --color-graphite-800: #e2eaf4;
+  --color-graphite-900: #f2f7fc;
 
-  /* Status */
-  --color-success-50: #eafbf1;
-  --color-success-500: #17a95a;
-  --color-success-600: #128a48;
+  /* Status: 50 = fundo escuro tingido, 500 = sólido, 600 = texto claro */
+  --color-success-50: #0a231a;
+  --color-success-500: #059669;
+  --color-success-600: #34d399;
 
-  --color-warning-50: #fff8e6;
-  --color-warning-500: #d69b13;
-  --color-warning-600: #b17e0a;
+  --color-warning-50: #2a1f08;
+  --color-warning-200: #5a4718;
+  --color-warning-500: #d97706;
+  --color-warning-600: #fbbf24;
+  --color-warning-700: #fcd34d;
 
-  --color-danger-50: #fdeeee;
-  --color-danger-500: #d13c3c;
-  --color-danger-600: #b02a2a;
+  --color-danger-50: #2a1215;
+  --color-danger-200: #5a2730;
+  --color-danger-500: #dc2626;
+  --color-danger-600: #f87171;
 
-  --color-aqua-50: #eaf8f8;
-  --color-aqua-500: #159a9c;
-  --color-aqua-600: #0f7e81;
-  --color-ink: #10141f;
+  --color-aqua-50: #08222b;
+  --color-aqua-300: #67e8f9;
+  --color-aqua-400: #22d3ee;
+  --color-aqua-500: #0891b2;
+  --color-aqua-600: #22d3ee;
+  --color-ink: #05080f;
 }
 
 @theme inline {
@@ -58,6 +77,7 @@
 
   --color-navy-50: var(--color-navy-50);
   --color-navy-100: var(--color-navy-100);
+  --color-navy-200: var(--color-navy-200);
   --color-navy-300: var(--color-navy-300);
   --color-navy-500: var(--color-navy-500);
   --color-navy-600: var(--color-navy-600);
@@ -81,14 +101,19 @@
   --color-success-600: var(--color-success-600);
 
   --color-warning-50: var(--color-warning-50);
+  --color-warning-200: var(--color-warning-200);
   --color-warning-500: var(--color-warning-500);
   --color-warning-600: var(--color-warning-600);
+  --color-warning-700: var(--color-warning-700);
 
   --color-danger-50: var(--color-danger-50);
+  --color-danger-200: var(--color-danger-200);
   --color-danger-500: var(--color-danger-500);
   --color-danger-600: var(--color-danger-600);
 
   --color-aqua-50: var(--color-aqua-50);
+  --color-aqua-300: var(--color-aqua-300);
+  --color-aqua-400: var(--color-aqua-400);
   --color-aqua-500: var(--color-aqua-500);
   --color-aqua-600: var(--color-aqua-600);
   --color-ink: var(--color-ink);
@@ -96,22 +121,35 @@
 
 body {
   background:
-    radial-gradient(circle at 12% -10%, rgba(21, 154, 156, 0.18), transparent 34rem),
-    radial-gradient(circle at 92% 8%, rgba(91, 82, 210, 0.12), transparent 30rem),
-    linear-gradient(180deg, #f8fbff 0%, #edf2f8 100%);
+    radial-gradient(circle at 12% -10%, rgba(6, 182, 212, 0.14), transparent 34rem),
+    radial-gradient(circle at 92% 8%, rgba(14, 116, 144, 0.12), transparent 30rem),
+    linear-gradient(180deg, #070c15 0%, #05080f 100%);
   color: var(--color-foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+/* Campos legíveis no escuro, inclusive os sem classe de fundo própria */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  background-color: var(--color-panel);
+  color: var(--color-foreground);
+}
+:where(select) option {
+  background-color: var(--color-surface);
+  color: var(--color-foreground);
+}
+:where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-navy-500);
 }
 
 .tech-canvas {
   position: relative;
   isolation: isolate;
   background:
-    linear-gradient(rgba(22, 41, 79, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(22, 41, 79, 0.035) 1px, transparent 1px),
-    radial-gradient(circle at 18% 0%, rgba(32, 190, 193, 0.12), transparent 28rem),
-    radial-gradient(circle at 85% 18%, rgba(105, 90, 214, 0.1), transparent 30rem),
-    linear-gradient(145deg, #f8fbff 0%, #eef3f9 55%, #f7f9fc 100%);
+    linear-gradient(rgba(125, 211, 252, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.045) 1px, transparent 1px),
+    radial-gradient(circle at 18% 0%, rgba(6, 182, 212, 0.13), transparent 28rem),
+    radial-gradient(circle at 85% 18%, rgba(8, 145, 178, 0.1), transparent 30rem),
+    linear-gradient(145deg, #070c15 0%, #060a12 55%, #05080f 100%);
   background-size: 32px 32px, 32px 32px, auto, auto, auto;
 }
 
@@ -122,7 +160,7 @@ body {
   width: 28rem;
   height: 28rem;
   border-radius: 999px;
-  background: rgba(21, 154, 156, 0.08);
+  background: rgba(6, 182, 212, 0.09);
   filter: blur(90px);
   content: "";
   pointer-events: none;
@@ -130,20 +168,20 @@ body {
 
 .depth-card {
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 20px 45px -30px rgba(11, 21, 38, 0.5),
-    0 8px 18px -14px rgba(11, 21, 38, 0.2);
+    0 1px 0 rgba(125, 211, 252, 0.07) inset,
+    0 20px 45px -30px rgba(0, 0, 0, 0.85),
+    0 8px 18px -14px rgba(0, 0, 0, 0.6);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
 @media (hover: hover) {
   .depth-card:hover {
     transform: translateY(-3px);
-    border-color: rgba(21, 154, 156, 0.35);
+    border-color: rgba(34, 211, 238, 0.4);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.95) inset,
-      0 28px 55px -32px rgba(11, 21, 38, 0.55),
-      0 10px 24px -16px rgba(21, 154, 156, 0.35);
+      0 1px 0 rgba(125, 211, 252, 0.1) inset,
+      0 28px 55px -32px rgba(0, 0, 0, 0.9),
+      0 10px 24px -16px rgba(6, 182, 212, 0.4);
   }
 }
 
@@ -182,13 +220,13 @@ body {
 
 /* Foco visível para navegação por teclado (acessibilidade AA) */
 :focus-visible {
-  outline: 2px solid var(--color-navy-500);
+  outline: 2px solid var(--color-aqua-400);
   outline-offset: 2px;
 }
 
 /* Navigation and a quieter workspace. */
 .app-content {
-  background: #f8f7fb;
+  background: #060a12;
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   scroll-padding-bottom: 6rem;
 }
@@ -201,9 +239,11 @@ body {
   padding: 0;
   border: 1px solid var(--color-graphite-200);
   border-radius: 1.5rem;
-  box-shadow: 0 24px 80px #0b152633;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
 }
-.quick-dialog::backdrop, .navigation-dialog::backdrop { background: #0b152699; }
+.quick-dialog::backdrop, .navigation-dialog::backdrop { background: rgba(2, 5, 10, 0.72); }
 .navigation-dialog {
   position: fixed;
   inset: 0 auto 0 0;
@@ -214,25 +254,27 @@ body {
   max-height: none;
   padding: 0;
   border: 0;
+  background: var(--color-panel);
+  color: var(--color-foreground);
 }
 body:has(dialog[open]) .app-content { overflow: hidden; }
-:where(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--color-aqua-600); outline-offset: 3px; }
-.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 100; transform: translateY(-200%); border-radius: .5rem; background: white; padding: .75rem 1rem; color: #101828; }
+:where(a, button, input, select, textarea):focus-visible { outline: 3px solid var(--color-aqua-400); outline-offset: 3px; }
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 100; transform: translateY(-200%); border-radius: .5rem; background: var(--color-surface); padding: .75rem 1rem; color: var(--color-foreground); }
 .skip-link:focus { transform: translateY(0); }
 @media (min-width: 1024px) { .app-content { padding-bottom: 2rem; } }
 @media (max-width: 639px) {
   .quick-dialog { margin: auto auto 0; width: 100%; max-height: calc(100dvh - 1rem); border-radius: 1.5rem 1.5rem 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
 
-.welcome-card { background: linear-gradient(115deg, #eee5fa, #f8ebea 70%, #fff0d9); }
-.welcome-card::after { content: ""; position: absolute; top: -7rem; right: -2rem; width: 22rem; height: 22rem; border: 2.5rem solid #ffffff40; border-radius: 50%; pointer-events: none; }
+.welcome-card { background: linear-gradient(115deg, #0a1a2b, #0b2233 70%, #0a1f2a); }
+.welcome-card::after { content: ""; position: absolute; top: -7rem; right: -2rem; width: 22rem; height: 22rem; border: 2.5rem solid rgba(34, 211, 238, 0.07); border-radius: 50%; pointer-events: none; }
 
 /* A distinct financial overview, with restrained depth and tactile actions. */
 .balance-card {
   isolation: isolate;
-  border-color: #60437f;
-  background: linear-gradient(115deg, #392b50, #62447f);
-  box-shadow: 0 12px 28px -18px #392b5080;
+  border-color: #16405c;
+  background: linear-gradient(115deg, #071527, #0b2f42);
+  box-shadow: 0 12px 28px -18px rgba(6, 182, 212, 0.45);
 }
 .balance-card::after {
   content: "";
@@ -243,14 +285,14 @@ body:has(dialog[open]) .app-content { overflow: hidden; }
   top: -6rem;
   width: 23rem;
   height: 23rem;
-  border: 1px solid #ffffff16;
+  border: 1px solid rgba(125, 211, 252, 0.14);
   border-radius: 50%;
-  box-shadow: 0 0 0 2.5rem #ffffff05, 0 0 0 5rem #ffffff04;
+  box-shadow: 0 0 0 2.5rem rgba(125, 211, 252, 0.04), 0 0 0 5rem rgba(125, 211, 252, 0.03);
 }
-.indicator-card { box-shadow: 0 3px 10px -8px #49375e30; }
+.indicator-card { box-shadow: 0 3px 10px -8px rgba(0, 0, 0, 0.7); }
 .shortcut-card { transition: transform 160ms ease, box-shadow 160ms ease; }
 @media (hover: hover) {
-  .shortcut-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px #60439860; }
+  .shortcut-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -12px rgba(6, 182, 212, 0.5); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shortcut-card { transition: none; }
