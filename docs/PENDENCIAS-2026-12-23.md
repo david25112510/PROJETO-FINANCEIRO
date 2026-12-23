@@ -4,11 +4,13 @@
 
 O diagnóstico abaixo registra o estado anterior. Na entrega subsequente foram
 corrigidos dependências, datas recorrentes, estado das metas, validação monetária,
-cache do dashboard e modais. A suíte com PostgreSQL passou com 57 testes, sem
+cache do dashboard e modais. Após integrar a master atual (tema escuro, calendário, simuladores e token do agente),
+a suíte com PostgreSQL passou com 91 testes, sem
 falhas ou testes ignorados. Os 2 cenários de navegador passaram (desktop e celular),
 incluindo cadastro, confirmação de e-mail com transporte falso, login, 40 passos
 de Tab/Shift+Tab, restauração de foco, pagamento/estorno e ausência dos endpoints
-retirados. Lint, build e auditoria passaram; a auditoria indicou zero vulnerabilidades.
+retirados. O navegador também verifica criação, uso e revogação do token do agente.
+Lint, build e auditoria passaram; a auditoria indicou zero vulnerabilidades.
 O módulo WhatsApp foi removido, preservando tabelas históricas ignoradas pelo Prisma Client.
 
 O limite de 12 ocorrências passou a ser explícito na interface. Contas,

@@ -49,6 +49,16 @@ test("cadastro, login, foco modal, lançamento, pagamento e estorno sem WhatsApp
     }
     expect((await page.request.post("/api/v1/whatsapp/openwa", { data: {} })).status()).toBe(404);
     const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    const tokenResponse = await page.request.post("/api/v1/auth/tokens", { data: { nome: "Agente E2E" } });
+    expect(tokenResponse.status()).toBe(201);
+    const token = (await tokenResponse.json()).dados;
+    const agentHeaders = { Authorization: `Bearer ${token.token}` };
+    const agentExpense = await page.request.post("/api/v1/despesas", { headers: agentHeaders, data: { descricao: "Agente E2E", valor: 1, data: hoje } });
+    expect(agentExpense.status()).toBe(201);
+    const expenseId = (await agentExpense.json()).dados[0].id;
+    expect((await page.request.delete(`/api/v1/despesas/${expenseId}`, { headers: agentHeaders })).ok()).toBeTruthy();
+    expect((await page.request.delete(`/api/v1/auth/tokens/${token.id}`)).ok()).toBeTruthy();
+    expect((await page.request.get("/api/v1/dashboard", { headers: agentHeaders })).status()).toBe(401);
     const receita = await page.request.post("/api/v1/receitas", { data: { descricao: "Receita E2E", valor: 500, data: hoje } });
     expect(receita.ok()).toBeTruthy();
     await page.goto("/metas");
